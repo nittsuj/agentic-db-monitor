@@ -358,4 +358,4 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_US
 
 ## Docs
 
-Design documents are in `docs/`: high-level design, ERD, user stories, naming conventions, and per-flow activity and sequence diagrams.
+Design documents are in `docs/`: high-level design, ERD, user stories, naming conventions, and per-flow activity and sequence diagrams. The Livewire chat workspace (component events, flow diagram, screenshots) is described in [LIVEWIRE_CHAT.md](LIVEWIRE_CHAT.md).
