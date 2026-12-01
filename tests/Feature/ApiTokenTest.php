@@ -30,7 +30,7 @@ class ApiTokenTest extends TestCase
 
         $token = PersonalAccessToken::findToken($response->json('data.token'));
         $this->assertTrue($token->tokenable->is($user));
-        $this->assertSame(['chat:ai'], $token->abilities);
+        $this->assertSame(['chat:ai', 'tools:run'], $token->abilities);
         $this->assertSame('curl', $token->name);
         $this->assertNotNull($token->expires_at);
     }
