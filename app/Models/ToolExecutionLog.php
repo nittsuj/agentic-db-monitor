@@ -34,6 +34,7 @@ class ToolExecutionLog extends Model
         'status',
         'error',
         'duration_ms',
+        'ip_address',
     ];
 
     protected function casts(): array
