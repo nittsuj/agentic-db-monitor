@@ -1,37 +1,30 @@
 <x-slot:subtitle>
-    {{ $this->project?->name ?? '—' }}
-    @if ($this->project)
-        · {{ $this->project->driver->value }}
-        · {{ $this->source['label'] }}
-        @if ($this->source['detail'])
-            · {{ $this->source['detail'] }}
-        @endif
-    @endif
+    Kesehatan database dalam {{ App\Livewire\Dashboard\HealthDashboard::RANGES[$this->minutes] }} terakhir
 </x-slot:subtitle>
 
 <x-slot:actions>
-    <div class="od-cluster" style="gap:6px">
+    <div class="segmented" role="group" aria-label="Rentang waktu">
         @foreach (App\Livewire\Dashboard\HealthDashboard::RANGES as $minutes => $label)
             <button type="button"
-                class="btn sm {{ $this->minutes === $minutes ? 'primary' : 'ghost' }}"
+                aria-pressed="{{ $this->minutes === $minutes ? 'true' : 'false' }}"
                 wire:click="setRange({{ $minutes }})">{{ $label }}</button>
         @endforeach
     </div>
 </x-slot:actions>
 
 @if ($this->project === null)
-    <div class="card od-stack" style="gap:12px;align-items:center;padding:56px 24px;text-align:center">
-        <svg class="od-icon" style="width:34px;height:34px;color:var(--adbm-muted)"><use href="#i-db" /></svg>
-        <div class="od-stack" style="gap:4px">
-            <h2 class="card-title">Belum ada project dipilih</h2>
-            <p class="muted small">Tambahkan profil database atau pilih project dari sidebar.</p>
-        </div>
-        <flux:modal.trigger name="create-project-modal">
-            <button type="button" class="btn primary">
-                <svg class="od-icon"><use href="#i-plus" /></svg>
-                Tambah koneksi database
-            </button>
-        </flux:modal.trigger>
+    <div class="card">
+        <x-empty icon="db" title="Belum ada project dipilih">
+            Tambahkan profil database atau pilih project dari sidebar.
+            <x-slot:action>
+                <flux:modal.trigger name="create-project-modal">
+                    <button type="button" class="btn primary">
+                        <svg class="od-icon"><use href="#i-plus" /></svg>
+                        Tambah koneksi database
+                    </button>
+                </flux:modal.trigger>
+            </x-slot:action>
+        </x-empty>
     </div>
 @else
     @php
@@ -39,17 +32,13 @@
     @endphp
 
     <div class="od-stack" style="gap:18px">
-        <div class="od-row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <h2 class="card-title">{{ $this->project->name }}</h2>
-
-            <div class="od-cluster" style="gap:6px">
-                <span class="badge">{{ $this->project->driver->value }}</span>
-                <span class="badge {{ $this->source['replay'] ? 'info' : 'ok' }}">{{ $this->source['label'] }}</span>
-                @if ($this->source['detail'])
-                    <span class="badge">{{ $this->source['detail'] }}</span>
-                @endif
-                <span class="badge">Rentang {{ App\Livewire\Dashboard\HealthDashboard::RANGES[$this->minutes] }}</span>
-            </div>
+        <div class="od-cluster" style="gap:8px">
+            <h2 class="card-title" style="margin-right:4px">{{ $this->project->name }}</h2>
+            <span class="badge">{{ $this->project->driver->label() }}</span>
+            <span class="badge {{ $this->source['replay'] ? 'info' : 'ok' }}">{{ $this->source['label'] }}</span>
+            @if ($this->source['detail'])
+                <span class="badge">{{ $this->source['detail'] }}</span>
+            @endif
         </div>
 
         @if ($breached->isNotEmpty())
@@ -73,43 +62,45 @@
 
         <section class="grid-kpi">
             @forelse ($this->kpis as $kpi)
-                <div class="card od-stack" style="gap:10px;padding:14px 16px">
+                <div class="card kpi {{ $kpi['breached'] ? 'is-breach' : '' }} od-stack" style="gap:12px;padding:16px 18px">
                     <div class="od-row" style="justify-content:space-between;gap:8px">
                         <span class="label">{{ $kpi['label'] }}</span>
                         <span class="badge {{ $kpi['breached'] ? 'breach' : 'ok' }}">
-                            {{ $kpi['breached'] ? 'Breach' : 'OK' }}
+                            {{ $kpi['breached'] ? 'Lewat batas' : 'Normal' }}
                         </span>
                     </div>
 
-                    <div class="od-row" style="align-items:baseline;gap:6px">
-                        <span class="mono" style="font-size:24px;font-weight:600;color:{{ $kpi['breached'] ? 'var(--adbm-danger)' : 'var(--adbm-text)' }}">
-                            {{ $kpi['value'] === null ? '—' : number_format($kpi['value'], 1) }}
-                        </span>
-                        <span class="muted small">{{ $kpi['unit'] }}</span>
-                    </div>
+                    @if ($kpi['value'] === null)
+                        <span class="metric-none">Belum ada sampel</span>
+                    @else
+                        <div class="od-row" style="align-items:baseline;gap:6px">
+                            <span class="metric">{{ number_format($kpi['value'], 1) }}</span>
+                            <span class="muted">{{ $kpi['unit'] }}</span>
+                        </div>
+                    @endif
 
                     @if ($kpi['secondary'] !== null)
                         <span class="muted small">
-                            {{ $kpi['secondary']['label'] }}:
-                            <span class="mono">{{ $kpi['secondary']['value'] === null ? '—' : number_format($kpi['secondary']['value'], 1) }}</span>
+                            {{ $kpi['secondary']['label'] }}
+                            <strong style="color:var(--adbm-text);font-weight:600">{{ $kpi['secondary']['value'] === null ? 'n/a' : number_format($kpi['secondary']['value'], 1) }}</strong>
                         </span>
                     @endif
 
-                    <div style="height:38px;color:{{ $kpi['breached'] ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
+                    <div style="height:44px;color:{{ $kpi['breached'] ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
                         <x-dashboard.metric-chart :values="$kpi['values']" :limit="$kpi['limit']" />
                     </div>
                 </div>
             @empty
-                <div class="card od-stack" style="gap:6px;align-items:center;grid-column:1/-1;text-align:center">
-                    <p class="muted small">Belum ada metrik yang dikumpulkan. Kolektor berjalan setiap 5 menit.</p>
+                <div class="card" style="grid-column:1/-1">
+                    <x-empty icon="gauge" title="Belum ada metrik">Kolektor mengambil sampel pertama dalam 5 menit.</x-empty>
                 </div>
             @endforelse
         </section>
 
         @if ($this->signals !== [])
             <section class="card od-stack" style="gap:12px">
-                <div class="od-row" style="justify-content:space-between;gap:12px">
-                    <h2 class="card-title">Sinyal terkuat di jendela anomali</h2>
+                <div class="section-head">
+                    <h2 class="card-title">Sinyal terkuat saat anomali</h2>
                     <span class="badge info">{{ $this->source['label'] }}</span>
                 </div>
 
@@ -140,7 +131,7 @@
 
         @if ($this->series->isNotEmpty())
             <section class="od-stack" style="gap:12px">
-                <h2 class="card-title">Grafik metrik</h2>
+                <h2 class="card-title">Tren metrik</h2>
 
                 <div class="grid-2">
                     @foreach ($this->series as $key => $entry)
@@ -154,12 +145,12 @@
                         <div class="card od-stack" style="gap:10px">
                             <div class="od-row" style="justify-content:space-between;gap:8px">
                                 <span class="label">{{ $metricKey?->displayName() ?? $key }}</span>
-                                <span class="badge {{ $isBreached ? 'breach' : 'ok' }}">{{ $isBreached ? 'Breach' : 'OK' }}</span>
+                                <span class="badge {{ $isBreached ? 'breach' : 'ok' }}">{{ $isBreached ? 'Lewat batas' : 'Normal' }}</span>
                             </div>
 
                             <div class="od-row" style="align-items:baseline;gap:8px">
-                                <span class="mono" style="font-size:20px;font-weight:600">{{ number_format($entry['latest'], 1) }}</span>
-                                <span class="muted small">min {{ number_format($entry['min'], 1) }} · maks {{ number_format($entry['max'], 1) }} · {{ $entry['samples'] }} sampel</span>
+                                <span class="metric sm">{{ number_format($entry['latest'], 1) }}</span>
+                                <span class="muted small">min {{ number_format($entry['min'], 1) }}, maks {{ number_format($entry['max'], 1) }}, dari {{ $entry['samples'] }} sampel</span>
                             </div>
 
                             <div style="height:120px;color:{{ $isBreached ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
@@ -176,7 +167,7 @@
                 <h2 class="card-title">Persetujuan tertunda</h2>
 
                 @if ($this->pendingActions->isEmpty())
-                    <p class="muted small">Tidak ada usulan yang menunggu persetujuan.</p>
+                    <x-empty icon="shield">Tidak ada usulan yang menunggu persetujuan.</x-empty>
                 @else
                     <table class="table">
                         <tbody>
@@ -193,7 +184,7 @@
             </div>
 
             <div class="card od-stack" style="gap:12px">
-                <div class="od-row" style="justify-content:space-between;gap:12px">
+                <div class="section-head">
                     <h2 class="card-title">Threshold</h2>
                     <a class="btn sm ghost" href="{{ route('thresholds') }}">
                         <svg class="od-icon"><use href="#i-edit" /></svg>
@@ -202,14 +193,14 @@
                 </div>
 
                 @if ($this->thresholds->isEmpty())
-                    <p class="muted small">Belum ada threshold untuk project ini.</p>
+                    <x-empty icon="gauge">Belum ada threshold untuk project ini.</x-empty>
                 @else
                     <table class="table">
                         <tbody>
                             @foreach ($this->thresholds as $threshold)
                                 <tr>
                                     <td>{{ App\Enums\MetricKey::tryFrom($threshold->key)?->displayName() ?? $threshold->key }}</td>
-                                    <td class="mono">{{ $threshold->operator->symbol() }} {{ number_format($threshold->value, 1) }}</td>
+                                    <td style="font-variant-numeric:tabular-nums">{{ $threshold->operator->symbol() }} {{ number_format($threshold->value, 1) }}</td>
                                     <td>
                                         <span class="badge {{ $threshold->enabled ? 'ok' : '' }}">
                                             {{ $threshold->enabled ? 'Aktif' : 'Nonaktif' }}
@@ -227,7 +218,7 @@
             <h2 class="card-title">Aksi terakhir</h2>
 
             @if ($this->recentLogs->isEmpty())
-                <p class="muted small">Belum ada aksi yang tercatat.</p>
+                <x-empty icon="check">Belum ada aksi yang tercatat.</x-empty>
             @else
                 <table class="table">
                     <tbody>

@@ -121,7 +121,7 @@ class HealthDashboardTest extends TestCase
             ->test(HealthDashboard::class)
             ->assertSee('1 metrik melewati threshold')
             ->assertSee('Koneksi %')
-            ->assertSee('Breach')
+            ->assertSee('Lewat batas')
             ->assertSee('Tanya agen');
 
         $this->assertStringContainsString(
@@ -163,7 +163,7 @@ class HealthDashboardTest extends TestCase
         Livewire::withoutLazyLoading()
             ->test(HealthDashboard::class)
             ->assertDontSee('melewati threshold')
-            ->assertDontSee('Breach');
+            ->assertDontSee('Lewat batas');
 
         // Now test older sample over threshold, but latest sample under threshold
         $threshold = Threshold::first();
@@ -178,7 +178,7 @@ class HealthDashboardTest extends TestCase
         Livewire::withoutLazyLoading()
             ->test(HealthDashboard::class)
             ->assertDontSee('melewati threshold')
-            ->assertSee('OK');
+            ->assertSee('Normal');
     }
 
     public function test_range_filter_excludes_samples_outside_window_and_clamps_invalid_ranges(): void
@@ -274,7 +274,7 @@ class HealthDashboardTest extends TestCase
         Livewire::withoutLazyLoading()
             ->test(HealthDashboard::class)
             ->assertSee($project->name)
-            ->assertSee('mysql')
+            ->assertSee('MySQL')
             ->assertSee('Koneksi %')
             ->assertSee('Slow query / menit')
             ->assertSee('Persetujuan tertunda')
