@@ -2,7 +2,36 @@
     {{ $this->activeProjectId === null ? 'Pilih project di sidebar' : 'Perintah yang diusulkan agen. Tidak ada yang dijalankan sebelum kamu setujui.' }}
 </x-slot:subtitle>
 
-<div class="od-stack" style="gap:18px">
+<div>
+<div class="od-stack" style="gap:18px"
+     x-data="{
+        confirm: null,
+        ask(kind, el) { this.confirm = { kind, id: el.dataset.id, command: el.dataset.command, project: el.dataset.project } },
+        run() { const c = this.confirm; this.confirm = null; c.kind === 'approve' ? $wire.approve(c.id) : $wire.deny(c.id) },
+     }"
+     x-on:keydown.escape.window="confirm = null">
+
+    {{-- Confirms a decision with the exact command and target in view, in
+         place of the browser's confirm(): running SQL cannot be undone. --}}
+    <template x-if="confirm">
+        <div class="overlay" x-on:click.self="confirm = null">
+            <div class="card dialog od-stack" role="alertdialog" aria-modal="true"
+                 aria-labelledby="decisionTitle" aria-describedby="decisionText" x-trap.noscroll="confirm">
+                <h2 id="decisionTitle" class="dialog-title"
+                    x-text="confirm.kind === 'approve' ? 'Jalankan perintah ini?' : 'Tolak usulan ini?'"></h2>
+                <p id="decisionText" class="muted small" style="margin:0">
+                    <span x-show="confirm.kind === 'approve'">Perintah langsung dijalankan di <strong x-text="confirm.project" style="color:var(--adbm-text)"></strong> dan tidak bisa dibatalkan.</span>
+                    <span x-show="confirm.kind === 'deny'">Perintah tidak dijalankan. Agen diberi tahu bahwa kamu menolaknya.</span>
+                </p>
+                <pre class="code" x-text="confirm.command"></pre>
+                <div class="od-row" style="gap:8px;justify-content:flex-end">
+                    <button type="button" class="btn ghost" x-on:click="confirm = null">Batal</button>
+                    <button type="button" class="btn" :class="confirm.kind === 'approve' ? 'primary' : 'danger'" x-on:click="run()"
+                            x-text="confirm.kind === 'approve' ? 'Jalankan di ' + confirm.project : 'Tolak usulan'"></button>
+                </div>
+            </div>
+        </div>
+    </template>
     <section class="od-stack" style="gap:12px">
         <div class="section-head">
             <h2 class="card-title">Menunggu persetujuan</h2>
@@ -21,15 +50,16 @@
 
                 <pre class="code">{{ $action->command }}</pre>
 
-                <div class="od-row" style="gap:8px;justify-content:flex-end">
-                    <button type="button" class="btn danger" wire:click="deny('{{ $action->id }}')"
-                            wire:confirm="Tolak usulan ini? Perintah tidak akan dijalankan.">
+                <div class="od-row" style="gap:8px;justify-content:flex-end"
+                     data-id="{{ $action->id }}"
+                     data-command="{{ $action->command }}"
+                     data-project="{{ $action->project?->name ?? 'database target' }}">
+                    <button type="button" class="btn danger" x-on:click="ask('deny', $el.parentElement)">
                         <svg class="od-icon"><use href="#i-x" /></svg>
                         Tolak
                     </button>
 
-                    <button type="button" class="btn primary" wire:click="approve('{{ $action->id }}')"
-                            wire:confirm="Jalankan perintah ini di database target?">
+                    <button type="button" class="btn primary" x-on:click="ask('approve', $el.parentElement)">
                         <svg class="od-icon"><use href="#i-check" /></svg>
                         Setujui
                     </button>
@@ -75,4 +105,5 @@
             </table>
         @endif
     </section>
+</div>
 </div>
