@@ -1,11 +1,11 @@
 <x-slot:subtitle>
-    {{ $this->activeProjectId === null ? 'Pilih project di sidebar' : 'Satu statements per usulan · eksekusi hanya setelah disetujui' }}
+    {{ $this->activeProjectId === null ? 'Pilih project di sidebar' : 'Perintah yang diusulkan agen. Tidak ada yang dijalankan sebelum kamu setujui.' }}
 </x-slot:subtitle>
 
 <div class="od-stack" style="gap:18px">
     <section class="od-stack" style="gap:12px">
-        <div class="od-row" style="justify-content:space-between;gap:12px">
-            <h2 class="card-title">Usulan menunggu persetujuan</h2>
+        <div class="section-head">
+            <h2 class="card-title">Menunggu persetujuan</h2>
             <span class="badge {{ count($actions) > 0 ? 'warn' : '' }}">{{ count($actions) }} usulan</span>
         </div>
 
@@ -14,7 +14,7 @@
                 <div class="od-row" style="justify-content:space-between;gap:12px">
                     <div class="od-cluster" style="gap:8px">
                         <span class="badge info">{{ $action->category->value }}</span>
-                        <span class="badge">{{ $action->engine }}</span>
+                        <span class="badge">{{ $action->engine->label() }}</span>
                         <span class="muted small">diajukan {{ $action->proposed_at->diffForHumans() }}</span>
                     </div>
                 </div>
@@ -36,9 +36,8 @@
                 </div>
             </div>
         @empty
-            <div class="card od-stack" style="gap:8px;align-items:center;padding:40px 20px;text-align:center">
-                <svg class="od-icon" style="width:28px;height:28px;color:var(--adbm-muted)"><use href="#i-shield" /></svg>
-                <p class="muted small">Tidak ada usulan yang menunggu persetujuan.</p>
+            <div class="card">
+                <x-empty icon="shield">Tidak ada usulan yang menunggu. Usulan dari agen di chat akan muncul di sini.</x-empty>
             </div>
         @endforelse
     </section>
@@ -47,7 +46,7 @@
         <h2 class="card-title">Riwayat keputusan</h2>
 
         @if ($history->isEmpty())
-            <p class="muted small">Belum ada keputusan yang tercatat.</p>
+            <x-empty icon="clock">Belum ada keputusan yang tercatat.</x-empty>
         @else
             <table class="table">
                 <thead>
