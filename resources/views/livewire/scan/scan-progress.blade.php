@@ -1,6 +1,7 @@
 <x-slot:subtitle>
-    Cek primary key dan index foreign key tiap tabel · {{ $this->project?->name ?? '—' }}
+    Cari tabel tanpa primary key dan foreign key tanpa index
 </x-slot:subtitle>
+
 
 <div class="od-stack" style="gap:18px">
     @php($run = $this->run)
@@ -12,8 +13,8 @@
     @endif
 
     <section class="card od-stack" style="gap:14px">
-        <div class="od-row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <h2 class="card-title">Scan skema database</h2>
+        <div class="section-head">
+            <h2 class="card-title">{{ $this->project?->name ?? 'Scan skema' }}</h2>
 
             <button type="button" class="btn primary" wire:click="start" wire:loading.attr="disabled" wire:target="start"
                     @disabled($this->project === null || ($run !== null && ! $run->status->isFinished()))>
@@ -23,9 +24,9 @@
         </div>
 
         @if ($this->project === null)
-            <p class="muted small" style="margin:0">Pilih project dulu di sidebar.</p>
+            <x-empty icon="db" title="Belum ada project dipilih">Pilih project dulu di sidebar untuk memindai skemanya.</x-empty>
         @elseif ($run === null)
-            <p class="muted small" style="margin:0">Belum pernah di-scan. Scan berjalan di latar belakang; halaman ini mengikuti progresnya.</p>
+            <x-empty icon="eye" title="Belum pernah di-scan">Scan berjalan di latar belakang. Kamu bisa pindah halaman dan dapat notifikasi saat selesai.</x-empty>
         @else
             @php($percent = $run->percent())
             <div class="od-stack" style="gap:8px">
@@ -40,19 +41,19 @@
                                 ({{ $run->processed }}/{{ $run->total }})
                                 @break
                             @case(\App\Enums\ScanStatus::Done)
-                                Selesai · {{ $run->total }} tabel diperiksa
+                                Selesai, {{ $run->total }} tabel diperiksa
                                 @break
                             @case(\App\Enums\ScanStatus::Failed)
                                 Gagal
                                 @break
                         @endswitch
                     </span>
-                    <span class="mono small">{{ $percent }}%</span>
+                    <span class="small" style="font-weight:600;font-variant-numeric:tabular-nums">{{ $percent }}%</span>
                 </div>
 
                 <div role="progressbar" aria-label="Progres scan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $percent }}"
-                     style="height:10px;border-radius:999px;background:var(--adbm-panel-2);border:1px solid var(--adbm-border);overflow:hidden">
-                    <div style="height:100%;width:{{ $percent }}%;background:{{ $run->status === \App\Enums\ScanStatus::Failed ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }};transition:width 0.4s ease"></div>
+                     class="progress {{ $run->status === \App\Enums\ScanStatus::Failed ? 'failed' : '' }}">
+                    <span style="width:{{ $percent }}%"></span>
                 </div>
             </div>
 
@@ -67,13 +68,13 @@
 
     @if ($run !== null && $run->findings !== null && ($run->findings !== [] || $run->status === \App\Enums\ScanStatus::Done))
         <section class="card od-stack" style="gap:12px">
-            <div class="od-row" style="justify-content:space-between;gap:12px">
+            <div class="section-head">
                 <h2 class="card-title">Temuan</h2>
-                <span class="badge {{ $run->findings === [] ? 'ok' : 'warn' }}">{{ count($run->findings) }} tabel</span>
+                <span class="badge {{ $run->findings === [] ? 'ok' : 'warn' }}">{{ count($run->findings) }} tabel bermasalah</span>
             </div>
 
             @if ($run->findings === [])
-                <p class="muted small" style="margin:0">Tidak ada masalah ditemukan.</p>
+                <x-empty icon="check">Tidak ada masalah ditemukan.</x-empty>
             @else
                 <ul class="od-stack" style="gap:8px;list-style:none;margin:0;padding:0">
                     @foreach ($run->findings as $finding)
