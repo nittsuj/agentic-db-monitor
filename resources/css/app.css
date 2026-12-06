@@ -37,7 +37,7 @@
     --adbm-mint: #3ddbb0;
     --adbm-pine: #0e2b27;
     /* Mint is too light to read as text on white; this is its readable shade. */
-    --adbm-accent: #0b8a69;
+    --adbm-accent: #087a5d;
     --adbm-accent-fill: var(--adbm-mint);
     --adbm-accent-ink: var(--adbm-pine);
     --adbm-accent-soft: rgb(61 219 176 / 0.18);
@@ -1051,4 +1051,86 @@
     color: var(--adbm-muted);
     font-size: 14px;
     padding: 10px 0 8px;
+}
+
+/* Toast confirmations, see resources/js/toasts.js. */
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 260px;
+    max-width: 420px;
+    border-left: 3px solid var(--adbm-accent);
+    animation: toast-in 0.18s ease-out;
+}
+.toast .od-icon {
+    color: var(--adbm-accent);
+}
+.toast.error {
+    border-left-color: var(--adbm-danger);
+}
+.toast.error .od-icon {
+    color: var(--adbm-danger);
+}
+.toast.info {
+    border-left-color: var(--adbm-info);
+}
+.toast.info .od-icon {
+    color: var(--adbm-info);
+}
+.toast > span {
+    flex: 1 1 auto;
+}
+.toast-close {
+    border: 0;
+    background: none;
+    color: var(--adbm-muted);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 4px;
+}
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+}
+
+/* Modal dialogs, e.g. confirming an approval. */
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background-color: rgb(19 36 31 / 0.4);
+}
+.dialog {
+    gap: 14px;
+    width: min(520px, 100%);
+    padding: 22px;
+    box-shadow: var(--adbm-shadow-pop);
+}
+.dialog-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+/* The calm counterpart of .alert: shown when every metric is within its threshold. */
+.status-ok {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    border: 1px solid transparent;
+    border-left: 3px solid var(--adbm-mint);
+    border-radius: var(--adbm-radius-sm);
+    background-color: var(--adbm-accent-soft);
+    padding: 12px 16px;
 }
