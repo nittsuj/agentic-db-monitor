@@ -112,6 +112,33 @@ php artisan schedule:work
 php artisan queue:work
 ```
 
+## Option 3: Desktop app (NativePHP)
+
+The app also ships as a desktop app built with [NativePHP](https://nativephp.com). It uses SQLite and starts its own queue worker, so it needs no web server, database server, or `queue:work` terminal.
+
+Run it during development:
+
+```bash
+composer native:dev
+```
+
+Build an installer (do the Local setup steps first, and set `APP_NAME` in `.env`, since it becomes the app's name):
+
+```bash
+npm run build
+php artisan native:build linux x64   # or: win, mac
+```
+
+The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+
+What the desktop app adds:
+
+- **Tray menu** with shortcuts to Chat, Dashboard, Scan database and Approvals, and Quit.
+- **Start at login**: the app registers itself to open when you log in.
+- **Native notification**, with the system sound, when a background schema scan finishes or fails (`ScanFinished` event, `SendScanFinishedNotification` listener).
+
+The app icon is drawn in `resources/images/icon.svg`. After changing it, regenerate `public/icon.png`, `public/icon.ico` and `public/menuBarIcon*.png` from it.
+
 ## DBPA replay data (optional)
 
 The dashboard can replay the public DBPA benchmark (`Huang et al., SIGMOD 2023`) instead of waiting for live samples:
