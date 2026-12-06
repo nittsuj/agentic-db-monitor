@@ -6,6 +6,7 @@ namespace App\Livewire\Projects;
 
 use App\Enums\MetricKey;
 use App\Enums\ThresholdOperator;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\Threshold;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -15,6 +16,8 @@ use Livewire\Component;
 #[Title('Threshold')]
 class ThresholdManager extends Component
 {
+    use ShowsToasts;
+
     public ?string $activeProjectId = null;
 
     public string $key = 'connection_pool_used';
@@ -65,6 +68,7 @@ class ThresholdManager extends Component
             ]);
         }
 
+        $this->toast($this->editingId ? 'Threshold diperbarui.' : 'Threshold ditambahkan.');
         $this->resetForm();
     }
 
@@ -85,6 +89,8 @@ class ThresholdManager extends Component
         Threshold::where('project_id', $this->activeProjectId)
             ->findOrFail($id)
             ->delete();
+
+        $this->toast('Threshold dihapus.');
     }
 
     public function toggle(string $id): void
@@ -92,6 +98,8 @@ class ThresholdManager extends Component
         $threshold = Threshold::where('project_id', $this->activeProjectId)
             ->findOrFail($id);
         $threshold->update(['enabled' => ! $threshold->enabled]);
+
+        $this->toast($threshold->enabled ? 'Threshold diaktifkan.' : 'Threshold dinonaktifkan.');
     }
 
     public function resetForm(): void

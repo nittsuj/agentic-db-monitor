@@ -6,6 +6,7 @@ namespace App\Livewire\Scan;
 
 use App\Enums\ScanStatus;
 use App\Jobs\ScanDatabase;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\Project;
 use App\Models\ScanRun;
 use Illuminate\View\View;
@@ -22,6 +23,8 @@ use Livewire\Component;
 #[Title('Scan skema')]
 class ScanProgress extends Component
 {
+    use ShowsToasts;
+
     #[Locked]
     public ?string $projectId = null;
 
@@ -71,6 +74,7 @@ class ScanProgress extends Component
         ScanDatabase::dispatch($run->id);
 
         unset($this->run);
+        $this->toast('Scan dimulai. Kamu akan diberi tahu saat selesai.', 'info');
     }
 
     public function render(): View
