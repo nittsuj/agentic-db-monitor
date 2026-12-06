@@ -1,4 +1,5 @@
 import { highlightCode } from './highlight';
+import './toasts';
 
 /**
  * Shell behaviour for the Agentic DB Monitor layout: the mobile navigation
