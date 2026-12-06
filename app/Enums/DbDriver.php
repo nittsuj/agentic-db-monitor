@@ -16,4 +16,12 @@ enum DbDriver: string
             self::PgSql => 5432,
         };
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::MySql => 'MySQL',
+            self::PgSql => 'PostgreSQL',
+        };
+    }
 }
