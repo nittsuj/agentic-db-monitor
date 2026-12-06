@@ -15,7 +15,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Pengaturan AI — Agentic DB Monitor')]
+#[Title('Pengaturan AI')]
 class AiSettingsForm extends Component
 {
     public string $provider = AiProviderConfig::DEFAULT_PROVIDER;

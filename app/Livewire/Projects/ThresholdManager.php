@@ -12,7 +12,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Threshold — Agentic DB Monitor')]
+#[Title('Threshold')]
 class ThresholdManager extends Component
 {
     public ?string $activeProjectId = null;

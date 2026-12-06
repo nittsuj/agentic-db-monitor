@@ -38,7 +38,7 @@ use Prism\Prism\ValueObjects\Messages\AssistantMessage;
 use Prism\Prism\ValueObjects\Messages\UserMessage;
 use Throwable;
 
-#[Title('Chat diagnostik — Agentic DB Monitor')]
+#[Title('Chat diagnostik')]
 class ChatWindow extends Component
 {
     public const TOOLS_UNSUPPORTED_WARNING = 'This AI provider does not support function calling, so the diagnostic tools were unavailable and the assistant answered without live database data.';

@@ -15,7 +15,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Persetujuan — Agentic DB Monitor')]
+#[Title('Persetujuan')]
 class ApprovalQueue extends Component
 {
     public ?string $activeProjectId = null;

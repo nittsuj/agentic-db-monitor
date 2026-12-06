@@ -1,5 +1,5 @@
 <x-layouts.guest title="Daftar">
-    <h2 class="card-title">Daftar</h2>
+    <h2>Daftar</h2>
 
     <form method="POST" action="{{ route('register') }}" class="od-stack" style="gap:14px">
         @csrf

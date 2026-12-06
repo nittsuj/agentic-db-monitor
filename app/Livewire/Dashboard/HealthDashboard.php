@@ -21,7 +21,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
-#[Title('Dashboard — Agentic DB Monitor')]
+#[Title('Dashboard')]
 #[Lazy]
 class HealthDashboard extends Component
 {

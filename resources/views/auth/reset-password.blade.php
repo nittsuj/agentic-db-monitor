@@ -1,5 +1,5 @@
 <x-layouts.guest title="Buat password baru">
-    <h2 class="card-title">Buat password baru</h2>
+    <h2>Buat password baru</h2>
 
     <form method="POST" action="{{ route('password.store') }}" class="od-stack" style="gap:14px">
         @csrf

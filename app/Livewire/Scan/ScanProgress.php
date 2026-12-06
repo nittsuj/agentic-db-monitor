@@ -19,7 +19,7 @@ use Livewire\Component;
  * progress. While the scan runs, the view polls every second (wire:poll);
  * once it is done or failed the polling element is gone and requests stop.
  */
-#[Title('Scan skema — Agentic DB Monitor')]
+#[Title('Scan skema')]
 class ScanProgress extends Component
 {
     #[Locked]
