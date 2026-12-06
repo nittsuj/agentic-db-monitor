@@ -28,7 +28,10 @@
     </div>
 @else
     @php
-        $breached = collect($this->kpis)->filter(fn (array $kpi): bool => $kpi['breached']);
+        $kpis = collect($this->kpis);
+        $breached = $kpis->filter(fn (array $kpi): bool => $kpi['breached']);
+        $withData = $kpis->filter(fn (array $kpi): bool => $kpi['value'] !== null);
+        $withoutData = $kpis->filter(fn (array $kpi): bool => $kpi['value'] === null);
     @endphp
 
     <div class="od-stack" style="gap:18px">
@@ -41,6 +44,7 @@
             @endif
         </div>
 
+        {{-- Status first: the answer to "is it okay?" before any chart. --}}
         @if ($breached->isNotEmpty())
             <div class="alert">
                 <svg class="od-icon" style="color:var(--adbm-danger)"><use href="#i-alert" /></svg>
@@ -58,10 +62,22 @@
                     </a>
                 @endif
             </div>
+        @elseif ($withData->isNotEmpty())
+            <div class="status-ok" role="status">
+                <span class="dot"></span>
+                <strong>Semua metrik normal</strong>
+                <span class="muted small">{{ $withData->count() }} metrik dalam batas threshold</span>
+            </div>
+        @endif
+
+        @if ($lastSampleAt)
+            <p class="muted small" style="margin:-8px 0 0">
+                Sampel terakhir {{ \Illuminate\Support\Carbon::parse($lastSampleAt)->diffForHumans() }}
+            </p>
         @endif
 
         <section class="grid-kpi">
-            @forelse ($this->kpis as $kpi)
+            @forelse ($withData as $kpi)
                 <div class="card kpi {{ $kpi['breached'] ? 'is-breach' : '' }} od-stack" style="gap:12px;padding:16px 18px">
                     <div class="od-row" style="justify-content:space-between;gap:8px">
                         <span class="label">{{ $kpi['label'] }}</span>
@@ -70,14 +86,10 @@
                         </span>
                     </div>
 
-                    @if ($kpi['value'] === null)
-                        <span class="metric-none">Belum ada sampel</span>
-                    @else
-                        <div class="od-row" style="align-items:baseline;gap:6px">
-                            <span class="metric">{{ number_format($kpi['value'], 1) }}</span>
-                            <span class="muted">{{ $kpi['unit'] }}</span>
-                        </div>
-                    @endif
+                    <div class="od-row" style="align-items:baseline;gap:6px">
+                        <span class="metric">{{ number_format($kpi['value'], 1) }}</span>
+                        <span class="muted">{{ $kpi['unit'] }}</span>
+                    </div>
 
                     @if ($kpi['secondary'] !== null)
                         <span class="muted small">
@@ -96,6 +108,12 @@
                 </div>
             @endforelse
         </section>
+
+        @if ($withData->isNotEmpty() && $withoutData->isNotEmpty())
+            <p class="muted small" style="margin:-6px 0 0">
+                Belum ada data untuk {{ $withoutData->pluck('label')->implode(', ') }}.
+            </p>
+        @endif
 
         @if ($this->signals !== [])
             <section class="card od-stack" style="gap:12px">

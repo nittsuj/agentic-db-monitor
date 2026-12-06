@@ -85,9 +85,6 @@
             </span>
         </a>
 
-        @if ($notice)
-            <span class="badge ok">{{ $notice }}</span>
-        @endif
 
         @auth
             <div class="od-row" style="gap:10px" aria-label="Masuk sebagai {{ auth()->user()->name }}">

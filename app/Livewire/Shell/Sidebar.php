@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Shell;
 
 use App\Enums\ActionStatus;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\AiSetting;
 use App\Models\PendingAction;
 use App\Models\Project;
@@ -17,6 +18,8 @@ use Livewire\Component;
 
 class Sidebar extends Component
 {
+    use ShowsToasts;
+
     public string $projectId = '';
 
     public ?string $notice = null;
@@ -58,6 +61,7 @@ class Sidebar extends Component
         ]);
 
         $this->notice = 'Data demo dipulihkan.';
+        $this->toast('Data demo dipulihkan.');
     }
 
     public function render(): View

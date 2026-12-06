@@ -259,7 +259,7 @@ class HealthDashboard extends Component
     public function render(): View
     {
         return view('livewire.dashboard.health-dashboard', [
-            'lastSampleAt' => $this->series->max('captured_at'),
+            'lastSampleAt' => $this->project?->metricSamples()->max('captured_at'),
         ]);
     }
 }
