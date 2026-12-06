@@ -108,7 +108,9 @@ return [
          * updater will only work when your application is bundled
          * for production.
          */
-        'enabled' => env('NATIVEPHP_UPDATER_ENABLED', true),
+        // Off by default: no update server is configured, and checking an
+        // unconfigured one logs ERR_NAME_NOT_RESOLVED at every start.
+        'enabled' => env('NATIVEPHP_UPDATER_ENABLED', false),
 
         /**
          * Whether an available update is downloaded automatically. Set this
