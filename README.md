@@ -94,7 +94,7 @@ Requirements:
 - PHP 8.4 or newer (the locked dependencies need it; `composer.json` alone says ^8.3)
 - Composer
 - Node.js + npm
-- MySQL 8.0.13 or newer. `.env.example` points at the `mysql` service of `compose.yaml`, so the quickest way is to start only that service (`DB_*` in `.env` can point at any other server)
+- SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
 
 ```bash
 docker compose up -d mysql
