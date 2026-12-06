@@ -17,7 +17,7 @@ class AiSettingsFormTest extends TestCase
 
     public function test_renders_form(): void
     {
-        Livewire::test(AiSettingsForm::class)->assertSee('Pengaturan AI');
+        Livewire::test(AiSettingsForm::class)->assertSee('Koneksi ke model');
     }
 
     public function test_defaults_to_the_its_llm_gateway(): void
