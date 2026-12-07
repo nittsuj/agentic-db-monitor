@@ -22,6 +22,9 @@ final class ToolExecutionRecorder
      */
     private array $executions = [];
 
+    /** @param  ?string  $ipAddress  IP of the user whose prompt caused the calls; saved on every log. */
+    public function __construct(private readonly ?string $ipAddress = null) {}
+
     /**
      * @param  array<int, Tool>  $tools
      * @return list<RecordingTool>
@@ -85,6 +88,7 @@ final class ToolExecutionRecorder
             $agent = $agents->forTool($execution['tool_name']);
 
             return $execution + [
+                'ip_address' => $this->ipAddress,
                 'loggable_type' => $agent->getMorphClass(),
                 'loggable_id' => $agent->getKey(),
             ];

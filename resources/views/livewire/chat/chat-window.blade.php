@@ -18,6 +18,8 @@
 <aside class="card chat-sessions">
     {{-- Its own component: it talks to this one only through session-selected and message-sent. --}}
     <livewire:chat.session-list :active-session-id="$chatSessionId" key="chat-session-list" />
+    {{-- Tools log: refreshes on message-sent, follows the open chat. --}}
+    <livewire:chat.tool-log-panel :active-session-id="$chatSessionId" key="chat-tool-log-panel" />
 </aside>
 
 <div class="card" style="padding:0;overflow:hidden;min-height:0;display:flex;flex-direction:column" x-data="{ pending: '' }">

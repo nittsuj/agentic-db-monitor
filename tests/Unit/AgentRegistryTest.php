@@ -27,7 +27,7 @@ class AgentRegistryTest extends TestCase
     public function test_each_agent_has_its_own_row_after_migrating(): void
     {
         $this->assertSame(
-            ['list_tables', 'get_table_schema', 'get_slow_queries', 'check_connection_pool', 'analyze_table_bloat'],
+            ['list_tables', 'get_table_schema', 'get_slow_queries', 'check_connection_pool', 'analyze_table_bloat', 'read_log'],
             QueryDiagnostician::where('slug', QueryDiagnostician::SLUG)->sole()->handles,
         );
         $this->assertSame(['get_metric_summary'], MetricAnalyzer::where('slug', MetricAnalyzer::SLUG)->sole()->handles);

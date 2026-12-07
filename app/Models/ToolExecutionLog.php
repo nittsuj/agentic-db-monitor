@@ -26,6 +26,7 @@ class ToolExecutionLog extends Model
 
     protected $fillable = [
         'chat_message_id',
+        'user_id',
         'loggable_type',
         'loggable_id',
         'tool_name',
@@ -34,6 +35,7 @@ class ToolExecutionLog extends Model
         'status',
         'error',
         'duration_ms',
+        'ip_address',
     ];
 
     protected function casts(): array
@@ -51,6 +53,16 @@ class ToolExecutionLog extends Model
     public function chatMessage(): BelongsTo
     {
         return $this->belongsTo(ChatMessage::class);
+    }
+
+    /**
+     * Whose API token ran the tool; null for calls made by the chat assistant.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**
