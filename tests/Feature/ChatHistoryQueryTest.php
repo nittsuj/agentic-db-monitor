@@ -149,7 +149,8 @@ class ChatHistoryQueryTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertCount(30, $component->get('messages'));
-        // messages + logs + 3 agent types, not one per message or per log.
-        $this->assertSame(5, $historyQueries);
+        // messages + logs + 3 agent types + the tool log panel's one query,
+        // not one per message or per log.
+        $this->assertSame(6, $historyQueries);
     }
 }

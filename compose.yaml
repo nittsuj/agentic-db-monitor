@@ -26,7 +26,10 @@ services:
       QUEUE_CONNECTION: database
       # Pause between tables, so the scan progress bar visibly moves in a demo.
       SCAN_TABLE_DELAY_MS: ${SCAN_TABLE_DELAY_MS:-0}
-      LOG_CHANNEL: stderr
+      # Write storage/logs/laravel.log (read by the Log Reader tool) and keep
+      # the same lines in `docker compose logs`.
+      LOG_CHANNEL: stack
+      LOG_STACK: single,stderr
       PHP_CLI_SERVER_WORKERS: "4"
       TARGET_DB_HOST: ${TARGET_DB_HOST:-host.docker.internal}
       SEED_DEMO: ${SEED_DEMO:-false}

@@ -212,4 +212,43 @@ class ChatToolLoggingTest extends TestCase
         $this->assertTrue($this->assistantReply()->chatSession->is($session));
         $this->assertSame(1, ToolExecutionLog::count());
     }
+
+    public function test_two_tools_in_one_prompt_are_both_logged_with_the_users_ip(): void
+    {
+        $file = storage_path('logs/adbm-chat-reader.log');
+        file_put_contents($file, "[2026-12-01] local.ERROR: deadlock found\n");
+
+        try {
+            $this->providerCalling([
+                ['get_metric_summary', ['window_minutes' => 15]],
+                ['read_log', ['file' => 'adbm-chat-reader.log', 'filter' => 'ERROR']],
+            ], 'There is a deadlock in the log.');
+
+            $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3']);
+            $this->send('Any errors lately?');
+        } finally {
+            @unlink($file);
+        }
+
+        $logs = $this->assistantReply()->toolExecutionLogs()->with('loggable')->orderBy('created_at')->get();
+
+        $this->assertSame(['get_metric_summary', 'read_log'], $logs->pluck('tool_name')->all());
+        $this->assertInstanceOf(QueryDiagnostician::class, $logs[1]->loggable);
+        $this->assertSame(ToolExecutionStatus::Success, $logs[1]->status);
+        $this->assertStringContainsString('deadlock found', $logs[1]->result);
+        foreach ($logs as $log) {
+            $this->assertNotNull($log->ip_address);
+        }
+    }
+
+    public function test_a_rejected_read_log_call_is_logged_as_an_error(): void
+    {
+        $this->providerCalling([['read_log', ['file' => '../../.env']]], 'I cannot read that file.');
+
+        $this->send('Show me the .env');
+
+        $log = $this->assistantReply()->toolExecutionLogs()->sole();
+        $this->assertSame(ToolExecutionStatus::Error, $log->status);
+        $this->assertNull($log->result);
+    }
 }

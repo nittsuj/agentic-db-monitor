@@ -27,7 +27,7 @@ class AuthTokenController extends Controller
 
         $minutes = (int) config('sanctum.expiration');
         $expiresAt = $minutes > 0 ? now()->addMinutes($minutes) : null;
-        $token = $user->createToken($request->validated('device_name'), ['chat:ai'], $expiresAt);
+        $token = $user->createToken($request->validated('device_name'), ['chat:ai', 'tools:run'], $expiresAt);
 
         return response()->json([
             'status' => 'success',
