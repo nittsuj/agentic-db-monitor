@@ -21,6 +21,7 @@ use App\Services\Ai\ToolSupportVerifier;
 use App\Services\Database\DiagnosticTools;
 use App\Services\Database\TargetConnectionManager;
 use App\Services\Monitoring\MetricSummaryTool;
+use App\Services\Tools\ToolRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -274,6 +275,7 @@ class ChatWindow extends Component
 
             $tools[] = ProposeMutationTool::make($project, $chatSessionId);
             $tools[] = MetricSummaryTool::make($project->id);
+            $tools = [...$tools, ...app(ToolRegistry::class)->prismTools()];
 
             $aiConfig = AiProviderConfig::resolve(AiSetting::where('is_active', true)->first());
 
@@ -286,7 +288,7 @@ class ChatWindow extends Component
             }
 
             // Every tool call of this reply is recorded and saved on the reply.
-            $recorder = new ToolExecutionRecorder;
+            $recorder = new ToolExecutionRecorder(request()->ip());
             $tools = $recorder->wrap($tools);
 
             $history = ChatMessage::where('chat_session_id', $this->chatSessionId)
@@ -438,7 +440,7 @@ class ChatWindow extends Component
      */
     public static function systemPrompt(bool $withoutTools): string
     {
-        $prompt = 'You are a database diagnostics assistant. Use read-only diagnostic tools when they can answer the user\'s question. Only inspect table schemas when relevant, and only for tables returned by list_tables. Read-only tools execute automatically. Never execute mutating SQL. When the user explicitly requests a database change, use propose_mutation to queue it for approval; do not claim it has executed.';
+        $prompt = 'You are a database diagnostics assistant. Use read-only diagnostic tools when they can answer the user\'s question. Only inspect table schemas when relevant, and only for tables returned by list_tables. Read-only tools execute automatically. Never execute mutating SQL. When the user explicitly requests a database change, use propose_mutation to queue it for approval; do not claim it has executed. To look at the application\'s own logs (errors, warnings), use read_log with a file name such as laravel.log.';
 
         if ($withoutTools) {
             $prompt .= ' You currently have no diagnostic tools available because this provider does not support function calling. Say so plainly, work from the conversation and the telemetry summary you have, and name the read-only checks the user should run manually.';

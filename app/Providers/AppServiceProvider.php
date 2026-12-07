@@ -51,5 +51,9 @@ class AppServiceProvider extends ServiceProvider
         // Every chat call costs provider quota, so the limit is per token owner.
         RateLimiter::for('chat-ai', fn (Request $request) => Limit::perMinute((int) config('llm-hub.rate_limit'))
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // Tools read files on this server, so calls are limited per token owner.
+        RateLimiter::for('tools', fn (Request $request) => Limit::perMinute(30)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }
