@@ -113,7 +113,7 @@ class ChatSessionListTest extends TestCase
         session()->forget('active_project_id');
 
         Livewire::actingAs($this->alice)->test(SessionList::class)
-            ->assertSee('Pilih database dulu.')
+            ->assertSee('Chat muncul di sini setelah kamu memilih database.')
             ->call('newChat')
             ->assertNotDispatched('session-selected');
 

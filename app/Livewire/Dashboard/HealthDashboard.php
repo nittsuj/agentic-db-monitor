@@ -21,7 +21,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
-#[Title('Dashboard — Agentic DB Monitor')]
+#[Title('Dashboard')]
 #[Lazy]
 class HealthDashboard extends Component
 {
@@ -259,7 +259,7 @@ class HealthDashboard extends Component
     public function render(): View
     {
         return view('livewire.dashboard.health-dashboard', [
-            'lastSampleAt' => $this->series->max('captured_at'),
+            'lastSampleAt' => $this->project?->metricSamples()->max('captured_at'),
         ]);
     }
 }

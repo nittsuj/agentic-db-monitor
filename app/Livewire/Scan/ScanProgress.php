@@ -6,6 +6,7 @@ namespace App\Livewire\Scan;
 
 use App\Enums\ScanStatus;
 use App\Jobs\ScanDatabase;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\Project;
 use App\Models\ScanRun;
 use Illuminate\View\View;
@@ -19,9 +20,11 @@ use Livewire\Component;
  * progress. While the scan runs, the view polls every second (wire:poll);
  * once it is done or failed the polling element is gone and requests stop.
  */
-#[Title('Scan skema — Agentic DB Monitor')]
+#[Title('Scan skema')]
 class ScanProgress extends Component
 {
+    use ShowsToasts;
+
     #[Locked]
     public ?string $projectId = null;
 
@@ -71,6 +74,7 @@ class ScanProgress extends Component
         ScanDatabase::dispatch($run->id);
 
         unset($this->run);
+        $this->toast('Scan dimulai. Kamu akan diberi tahu saat selesai.', 'info');
     }
 
     public function render(): View

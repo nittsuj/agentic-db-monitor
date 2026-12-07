@@ -36,4 +36,17 @@ enum ThresholdOperator: string
             self::Ne => '≠',
         };
     }
+
+    /** How the rule reads in the threshold form, e.g. "lebih dari". */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Gt => 'lebih dari',
+            self::Gte => 'paling sedikit',
+            self::Lt => 'kurang dari',
+            self::Lte => 'paling banyak',
+            self::Eq => 'sama dengan',
+            self::Ne => 'tidak sama dengan',
+        };
+    }
 }

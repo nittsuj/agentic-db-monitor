@@ -3,28 +3,36 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ?? config('app.name') }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>{{ isset($title) ? $title.' | '.config('app.name') : config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
 </head>
 <body>
     <x-icons />
 
-    {{-- Pages for signed-out visitors: no sidebar, one centred card. --}}
-    <main style="min-height:100vh;display:grid;place-items:center;padding:24px">
-        <div class="od-stack" style="gap:16px;width:min(100%,380px)">
+    {{-- Pages for signed-out visitors: the pine brand panel beside the form. --}}
+    <div class="guest">
+        <aside class="guest-brand">
             <div class="brand od-row">
-                <svg class="od-icon"><use href="#i-db" /></svg>
+                <span class="brand-mark"><svg class="od-icon"><use href="#i-db" /></svg></span>
                 <span>Agentic DB Monitor</span>
             </div>
 
-            <section class="card od-stack" style="gap:16px">
+            <div class="guest-pitch">
+                <p class="guest-line">Database kamu sehat?</p>
+                <p class="guest-text">Pantau metrik, scan skema, dan tanya agen AI kenapa query melambat. Setiap perubahan menunggu persetujuanmu.</p>
+            </div>
+
+            <svg class="guest-pulse" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="0,40 90,40 120,40 140,12 165,52 190,24 210,40 400,40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+            </svg>
+        </aside>
+
+        <main class="guest-main">
+            <section class="guest-form od-stack" style="gap:18px">
                 {{ $slot }}
             </section>
-        </div>
-    </main>
+        </main>
+    </div>
 </body>
 </html>

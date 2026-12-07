@@ -1,7 +1,7 @@
 <x-layouts.app>
-    <x-slot:title>Riwayat chat — Agentic DB Monitor</x-slot:title>
+    <x-slot:title>Riwayat chat</x-slot:title>
     <x-slot:heading>Riwayat chat</x-slot:heading>
-    <x-slot:subtitle>Percakapan Anda dan alat yang dipakai agen</x-slot:subtitle>
+    <x-slot:subtitle>Percakapanmu dan alat yang dipakai agen</x-slot:subtitle>
 
     <x-slot:actions>
         <a class="btn sm ghost" href="{{ route('chat') }}">Kembali ke chat</a>
@@ -9,7 +9,7 @@
 
     <section class="card od-stack" style="gap:12px">
         @if ($sessions->isEmpty())
-            <p class="muted small">Belum ada percakapan.</p>
+            <x-empty icon="chat">Belum ada percakapan.</x-empty>
         @else
             <table class="table">
                 <thead>
@@ -24,13 +24,13 @@
                     @foreach ($sessions as $session)
                         <tr>
                             <td>{{ $session->project->name }}</td>
-                            <td class="mono">{{ $session->messages_count }}</td>
+                            <td style="font-variant-numeric:tabular-nums">{{ $session->messages_count }}</td>
                             <td class="muted small">
                                 {{ $session->messages_max_created_at
                                     ? \Illuminate\Support\Carbon::parse($session->messages_max_created_at)->diffForHumans()
-                                    : '—' }}
+                                    : 'belum ada' }}
                             </td>
-                            <td><a class="btn sm ghost" href="{{ route('chat.history.show', $session) }}">Buka</a></td>
+                            <td style="text-align:right"><a href="{{ route('chat.history.show', $session) }}">Buka</a></td>
                         </tr>
                     @endforeach
                 </tbody>

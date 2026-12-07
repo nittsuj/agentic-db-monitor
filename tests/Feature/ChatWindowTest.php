@@ -235,7 +235,7 @@ class ChatWindowTest extends TestCase
         $project = Project::factory()->create(['name' => 'Gudang Data']);
 
         Livewire::test(ChatWindow::class)
-            ->assertSee('Pilih database dulu')
+            ->assertSee('Database mana yang mau ditanyakan?')
             ->assertSee('Gudang Data')
             ->assertSee(route('switch-project', ['project' => $project->id, 'to' => 'chat']), escape: false);
     }
@@ -245,7 +245,7 @@ class ChatWindowTest extends TestCase
         session()->forget('active_project_id');
 
         Livewire::test(ChatWindow::class)
-            ->assertSee('Pilih database dulu')
+            ->assertSee('Database mana yang mau ditanyakan?')
             ->assertSee('Tambah koneksi database');
     }
 
@@ -254,7 +254,7 @@ class ChatWindowTest extends TestCase
         $project = Project::factory()->create();
         session(['active_project_id' => $project->id]);
 
-        Livewire::test(ChatWindow::class)->assertDontSee('Pilih database dulu');
+        Livewire::test(ChatWindow::class)->assertDontSee('Database mana yang mau ditanyakan?');
     }
 
     public function test_a_deleted_active_project_counts_as_none(): void
@@ -263,7 +263,7 @@ class ChatWindowTest extends TestCase
 
         Livewire::test(ChatWindow::class)
             ->assertSet('activeProjectId', null)
-            ->assertSee('Pilih database dulu');
+            ->assertSee('Database mana yang mau ditanyakan?');
     }
 
     public function test_switching_project_can_return_to_the_chat(): void

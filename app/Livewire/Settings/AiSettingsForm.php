@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Settings;
 
 use App\Enums\ToolSupport;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\AiSetting;
 use App\Services\Ai\AiProviderConfig;
 use App\Services\Ai\ToolSupportVerifier;
@@ -15,9 +16,11 @@ use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Pengaturan AI — Agentic DB Monitor')]
+#[Title('Pengaturan AI')]
 class AiSettingsForm extends Component
 {
+    use ShowsToasts;
+
     public string $provider = AiProviderConfig::DEFAULT_PROVIDER;
 
     public string $model = 'qwen3:14b';
@@ -135,6 +138,7 @@ class AiSettingsForm extends Component
         $this->has_existing_key = true;
 
         session()->flash('status', 'AI settings saved.');
+        $this->toast('Pengaturan AI disimpan.');
     }
 
     public function testConnection(): void

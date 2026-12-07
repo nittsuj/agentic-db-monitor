@@ -18,13 +18,13 @@
                         {{ $session->title ?? 'Chat baru' }}
                     </span>
                     <span class="muted small">
-                        {{ $session->messages_count }} pesan · {{ $session->updated_at?->diffForHumans() }}
+                        {{ $session->messages_count }} pesan, {{ $session->updated_at?->diffForHumans() }}
                     </span>
                 </button>
             </li>
         @empty
             <li class="muted small" style="padding:8px 10px">
-                {{ $projectId === null ? 'Pilih database dulu.' : 'Belum ada chat.' }}
+                {{ $projectId === null ? 'Chat muncul di sini setelah kamu memilih database.' : 'Belum ada chat.' }}
             </li>
         @endforelse
     </ul>

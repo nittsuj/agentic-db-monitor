@@ -1,20 +1,19 @@
 <x-slot:subtitle>
-    Provider, model, dan API key untuk asisten
+    Model yang menjawab di chat diagnostik
 </x-slot:subtitle>
 
 <div class="od-stack" style="gap:18px">
     <section class="card od-stack" style="gap:14px">
         <div class="od-stack" style="gap:4px">
-            <h2 class="card-title">Pengaturan AI</h2>
-            <p class="muted small">
-                Default aplikasi adalah LLM gateway ITS
-                (<span class="mono">https://senopati.its.ac.id/llm-gateway/v1</span>, model
-                <span class="mono">qwen3:14b</span>). API key disimpan terenkripsi di database lokal.
+            <h2 class="card-title">Koneksi ke model</h2>
+            <p class="muted small" style="margin:0;max-width:72ch">
+                Bawaannya LLM gateway ITS dengan model <span class="mono">qwen3:14b</span>.
+                API key disimpan terenkripsi di database lokal.
             </p>
         </div>
 
         @if ($test_result)
-            <div class="alert" style="border-color:var(--adbm-accent);background-color:var(--adbm-accent-soft)">
+            <div class="alert" style="border-left-color:var(--adbm-accent);background-color:var(--adbm-accent-soft)">
                 <svg class="od-icon" style="color:var(--adbm-accent)"><use href="#i-check" /></svg>
                 <span>{{ $test_result }}</span>
             </div>
@@ -83,27 +82,21 @@
     </section>
 
     <section class="card od-stack" style="gap:8px">
-        <h2 class="card-title">Tentang provider</h2>
-        <ul class="od-stack" style="gap:6px;list-style:none;padding:0;margin:0" role="list">
-            <li class="muted small">
-                <span class="mono">openai_compatible</span> — endpoint OpenAI Chat Completions, dipakai untuk LLM gateway ITS.
-            </li>
-            <li class="muted small">
-                <span class="mono">groq</span> — Groq (<span class="mono">api.groq.com</span>), inferensi cepat. Default <span class="mono">openai/gpt-oss-120b</span>; API key dari console.groq.com.
-            </li>
-            <li class="muted small">
-                <span class="mono">dahl</span> — Dahl inference (<span class="mono">inference.dahl.global</span>), format OpenAI Chat Completions.
-            </li>
-            <li class="muted small">
-                <span class="mono">ollama</span> — model lokal, tanpa API key.
-            </li>
-            <li class="muted small">
-                <span class="mono">openai</span> — API resmi OpenAI.
-            </li>
-            <li class="muted small">
-                Jika provider tidak mendukung function calling, chat otomatis turun ke mode tanpa tool dan
-                memberi peringatan di kolom percakapan.
-            </li>
-        </ul>
+        <h2 class="card-title">Pilihan provider</h2>
+        <dl class="providers">
+            <dt class="mono">openai_compatible</dt>
+            <dd>Endpoint OpenAI Chat Completions apa pun. Dipakai untuk LLM gateway ITS.</dd>
+            <dt class="mono">groq</dt>
+            <dd>Groq, inferensi cepat. Model bawaan <span class="mono">openai/gpt-oss-120b</span>, API key dari console.groq.com.</dd>
+            <dt class="mono">dahl</dt>
+            <dd>Dahl inference, format OpenAI Chat Completions.</dd>
+            <dt class="mono">ollama</dt>
+            <dd>Model lokal di komputermu, tanpa API key.</dd>
+            <dt class="mono">openai</dt>
+            <dd>API resmi OpenAI.</dd>
+        </dl>
+        <p class="muted small" style="margin:0;max-width:72ch">
+            Kalau provider tidak mendukung function calling, chat tetap jalan tanpa tool dan memberi tahu kamu di percakapan.
+        </p>
     </section>
 </div>

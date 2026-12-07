@@ -1,5 +1,5 @@
 <x-layouts.guest title="Masuk">
-    <h2 class="card-title">Masuk</h2>
+    <h2>Masuk</h2>
 
     @if (session('status'))
         <p class="muted small" role="status">{{ session('status') }}</p>

@@ -1,5 +1,5 @@
 <x-layouts.guest title="Lupa password">
-    <h2 class="card-title">Lupa password</h2>
+    <h2>Lupa password</h2>
 
     <p class="muted small">Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat password baru.</p>
 

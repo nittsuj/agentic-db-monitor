@@ -7,6 +7,7 @@ namespace App\Livewire\Approvals;
 use App\Enums\ActionDecision;
 use App\Enums\ActionStatus;
 use App\Enums\ChatRole;
+use App\Livewire\Concerns\ShowsToasts;
 use App\Models\ActionLog;
 use App\Models\ChatMessage;
 use App\Models\PendingAction;
@@ -15,9 +16,11 @@ use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Title('Persetujuan — Agentic DB Monitor')]
+#[Title('Persetujuan')]
 class ApprovalQueue extends Component
 {
+    use ShowsToasts;
+
     public ?string $activeProjectId = null;
 
     public function mount(): void
@@ -59,6 +62,7 @@ class ApprovalQueue extends Component
                 "Approval outcome: the user approved `{$action->command}` and it executed successfully ({$result['result']})."
             );
             $this->dispatch('approvals-changed');
+            $this->toast('Perintah dijalankan.');
 
             return;
         }
@@ -82,6 +86,7 @@ class ApprovalQueue extends Component
             "Approval outcome: the user approved `{$action->command}` but it failed: {$result['error']}. Do not retry automatically; explain the failure and suggest a corrected plan."
         );
         $this->dispatch('approvals-changed');
+        $this->toast('Perintah gagal dijalankan: '.$result['error'], 'error');
     }
 
     public function deny(string $id): void
@@ -109,6 +114,7 @@ class ApprovalQueue extends Component
             "Approval outcome: the user denied `{$action->command}`; it was not executed. Acknowledge the decision and propose an alternative only if the user asks."
         );
         $this->dispatch('approvals-changed');
+        $this->toast('Usulan ditolak. Perintah tidak dijalankan.', 'info');
     }
 
     public function render(): View

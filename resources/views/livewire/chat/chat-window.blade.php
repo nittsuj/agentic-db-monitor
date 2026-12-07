@@ -1,9 +1,16 @@
 <x-slot:subtitle>
-    Diagnosis read-only · {{ $this->project?->name ?? '—' }}
+    @if ($this->project)
+        Agen hanya membaca {{ $this->project->name }}. Perubahan masuk ke antrean persetujuan.
+    @else
+        Agen membaca database dan mengusulkan perbaikan.
+    @endif
 </x-slot:subtitle>
 
 <x-slot:actions>
-    <a class="btn sm ghost" href="{{ route('chat.history') }}">Riwayat</a>
+    <a class="btn sm" href="{{ route('chat.history') }}">
+        <svg class="od-icon"><use href="#i-clock" /></svg>
+        Riwayat
+    </a>
 </x-slot:actions>
 
 
@@ -25,10 +32,10 @@
              style="position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgb(0 0 0 / 0.45)">
             <div class="card od-stack" role="dialog" aria-modal="true" aria-labelledby="chooseProjectTitle"
                  x-on:click.outside="open = false"
-                 style="gap:14px;width:min(440px,100%);padding:20px;box-shadow:var(--adbm-shadow)">
+                 style="gap:14px;width:min(440px,100%);padding:22px;box-shadow:var(--adbm-shadow-pop)">
                 <div class="od-stack" style="gap:4px">
-                    <h2 id="chooseProjectTitle" style="font-size:17px;font-weight:600;margin:0">Pilih database dulu</h2>
-                    <p class="muted small" style="margin:0">Chat diagnostik bekerja pada satu project. Pilih database yang ingin ditanyakan.</p>
+                    <h2 id="chooseProjectTitle" style="font-family:var(--font-display);font-size:20px;font-weight:600;letter-spacing:-0.02em;margin:0">Database mana yang mau ditanyakan?</h2>
+                    <p class="muted small" style="margin:0">Satu chat bekerja pada satu database.</p>
                 </div>
 
                 @if ($this->projects->isEmpty())
@@ -44,13 +51,13 @@
                         @foreach ($this->projects as $project)
                             <li>
                                 <a href="{{ route('switch-project', ['project' => $project->id, 'to' => 'chat']) }}"
-                                   class="od-row"
-                                   style="gap:10px;justify-content:space-between;padding:10px 12px;border:1px solid var(--adbm-border);border-radius:var(--adbm-radius-sm);color:var(--adbm-text);text-decoration:none">
+                                   class="od-row pick"
+                                   style="gap:10px;justify-content:space-between">
                                     <span class="od-row" style="gap:10px;min-width:0">
                                         <svg class="od-icon"><use href="#i-db" /></svg>
                                         <span class="od-truncate">{{ $project->name }}</span>
                                     </span>
-                                    <span class="badge mono">{{ $project->driver->value }}</span>
+                                    <span class="badge">{{ $project->driver->label() }}</span>
                                 </a>
                             </li>
                         @endforeach
@@ -87,8 +94,9 @@
             </div>
         @empty
             <div class="od-stack" style="gap:8px;align-items:center;justify-content:center;height:100%;text-align:center">
-                <svg class="od-icon" style="width:30px;height:30px;color:var(--adbm-muted)"><use href="#i-chat" /></svg>
-                <p class="muted small">Tanya kondisi database, misalnya “query apa yang paling lambat?” atau “kenapa koneksi menumpuk?”</p>
+                <x-empty icon="chat" title="Tanya apa saja tentang databasemu">
+                    Misalnya “query apa yang paling lambat?” atau “kenapa koneksi menumpuk?”
+                </x-empty>
             </div>
         @endforelse
 
@@ -131,7 +139,7 @@
                @disabled($isSending)>
 
         <button type="submit" class="btn primary" wire:loading.attr="disabled" wire:target="send" @disabled($isSending)>
-            <span wire:loading.remove wire:target="send">
+            <span wire:loading.remove wire:target="send" class="od-row" style="gap:7px">
                 <svg class="od-icon"><use href="#i-send" /></svg>
                 Kirim
             </span>
@@ -177,7 +185,7 @@
                             :class="tab === {{ $index }} ? 'primary' : 'ghost'"
                             :aria-selected="tab === {{ $index }}"
                             x-on:click="tab = {{ $index }}; copied = false">
-                        {{ $index + 1 }} · <span class="mono">{{ $block['language'] }}</span>
+                        <span class="mono">{{ $block['language'] }}</span> {{ $index + 1 }}
                     </button>
                 @endforeach
             </div>
@@ -188,7 +196,7 @@
             <div class="od-stack md" style="gap:8px;padding:10px 12px;min-height:0;flex:1 1 auto" x-show="tab === {{ $index }}" role="tabpanel"
                  x-data="{ view: 'code' }">
                 <div class="od-row" style="gap:6px;justify-content:space-between">
-                    <span class="badge mono">{{ $block['language'] }}</span>
+                    <span class="badge">{{ $block['language'] }}</span>
                     <span class="od-row" style="gap:6px">
                         @if ($previewable)
                             <button type="button" class="btn sm" :class="view === 'code' ? 'primary' : 'ghost'" x-on:click="view = 'code'">Kode</button>
