@@ -94,7 +94,7 @@ Requirements:
 - PHP 8.4 or newer (the locked dependencies need it; `composer.json` alone says ^8.3)
 - Composer
 - Node.js + npm
-- MySQL 8.0.13 or newer. `.env.example` points at the `mysql` service of `compose.yaml`, so the quickest way is to start only that service (`DB_*` in `.env` can point at any other server)
+- SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
 
 ```bash
 docker compose up -d mysql
@@ -111,6 +111,33 @@ The scheduler and the queue worker are not part of `composer dev`; run them in t
 php artisan schedule:work
 php artisan queue:work
 ```
+
+## Option 3: Desktop app (NativePHP)
+
+The app also ships as a desktop app built with [NativePHP](https://nativephp.com). It uses SQLite and starts its own queue worker, so it needs no web server, database server, or `queue:work` terminal.
+
+Run it during development:
+
+```bash
+composer native:dev
+```
+
+Build an installer (do the Local setup steps first, and set `APP_NAME` in `.env`, since it becomes the app's name):
+
+```bash
+npm run build
+php artisan native:build linux x64   # or: win, mac
+```
+
+The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+
+What the desktop app adds:
+
+- **Tray menu** with shortcuts to Chat, Dashboard, Scan database and Approvals, and Quit.
+- **Start at login**: the app registers itself to open when you log in.
+- **Native notification**, with the system sound, when a background schema scan finishes or fails (`ScanFinished` event, `SendScanFinishedNotification` listener).
+
+The app icon is drawn in `resources/images/icon.svg`. After changing it, regenerate `public/icon.png`, `public/icon.ico` and `public/menuBarIcon*.png` from it.
 
 ## DBPA replay data (optional)
 

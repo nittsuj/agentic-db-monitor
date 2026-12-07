@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\ScanStatus;
+use App\Events\ScanFinished;
 use App\Models\ScanRun;
 use App\Services\Database\Diagnostics\SchemaFindings;
 use App\Services\Database\DiagnosticTools;
@@ -78,6 +79,8 @@ class ScanDatabase implements ShouldQueue
                 'current_table' => null,
                 'finished_at' => now(),
             ]);
+
+            ScanFinished::dispatch($run);
         } catch (Throwable $exception) {
             $this->markFailed($run, $exception);
         } finally {
@@ -113,5 +116,7 @@ class ScanDatabase implements ShouldQueue
             'error' => Str::limit($exception?->getMessage() ?: 'Scan berhenti tanpa pesan error.', 300),
             'finished_at' => now(),
         ]);
+
+        ScanFinished::dispatch($run);
     }
 }
