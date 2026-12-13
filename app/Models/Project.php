@@ -120,4 +120,12 @@ class Project extends Model
     {
         return $this->hasMany(ActionLog::class);
     }
+
+    /**
+     * @return HasMany<ChatSession, $this>
+     */
+    public function chatSessions(): HasMany
+    {
+        return $this->hasMany(ChatSession::class);
+    }
 }
