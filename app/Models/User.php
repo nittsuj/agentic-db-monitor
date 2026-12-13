@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -46,5 +48,14 @@ class User extends Authenticatable
     public function aiChatLogs(): HasMany
     {
         return $this->hasMany(AiChatLog::class);
+    }
+
+    /**
+     * Who may open the Filament overview at /panel. Any signed-in user for
+     * now; limited to admins once roles exist.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true;
     }
 }

@@ -16,6 +16,7 @@ use App\Services\Ai\AiProviderConfig;
 use App\Services\Ai\CodeBlocks;
 use App\Services\Ai\HiddenTagStreamFilter;
 use App\Services\Ai\ProposeMutationTool;
+use App\Services\Ai\ProviderFallback;
 use App\Services\Ai\ToolExecutionRecorder;
 use App\Services\Ai\ToolSupportVerifier;
 use App\Services\Database\DiagnosticTools;
@@ -280,12 +281,6 @@ class ChatWindow extends Component
             $aiConfig = AiProviderConfig::resolve(AiSetting::where('is_active', true)->first());
 
             $verifier = app(ToolSupportVerifier::class);
-            $toolSupport = $verifier->cached($aiConfig) ?? ToolSupport::Unknown;
-
-            if ($toolSupport === ToolSupport::Unsupported) {
-                $tools = [];
-                $this->errorMessage = self::TOOLS_UNSUPPORTED_WARNING;
-            }
 
             // Every tool call of this reply is recorded and saved on the reply.
             $recorder = new ToolExecutionRecorder(request()->ip());
@@ -308,18 +303,21 @@ class ChatWindow extends Component
                 ->all();
 
             try {
-                $finalContent = $this->streamReply($aiConfig, $tools, $history);
+                $finalContent = $this->replyWithToolFallback($aiConfig, $tools, $history, $verifier);
             } catch (Throwable $exception) {
-                if ($tools === [] || ! ToolSupportVerifier::indicatesUnsupportedTools($exception)) {
+                // The provider is down: retry once on the backup provider, but only
+                // if nothing was shown or run yet, so a reply never mixes two models.
+                $backup = $this->assistantContent === '' && ! $recorder->hasExecutions()
+                    ? app(ProviderFallback::class)->for($aiConfig, $exception)
+                    : null;
+
+                if ($backup === null) {
                     throw $exception;
                 }
 
-                // FR-27: the provider rejected function calling, so the chat falls
-                // back to a tool-free mode and the user is told why.
-                $verifier->remember($aiConfig, ToolSupport::Unsupported);
-                $this->errorMessage = self::TOOLS_UNSUPPORTED_WARNING;
-
-                $finalContent = $this->streamReply($aiConfig, [], $history);
+                $this->errorMessage = null;
+                $finalContent = $this->replyWithToolFallback($backup, $tools, $history, $verifier);
+                $this->errorMessage = trim(self::fallbackNotice($aiConfig, $backup).' '.$this->errorMessage);
             }
 
             // A reply that only called tools still gets a message, so its tool
@@ -394,6 +392,49 @@ class ChatWindow extends Component
     private static function isEmptyReply(ChatMessage $message): bool
     {
         return $message->role === ChatRole::Assistant && trim((string) $message->content) === '';
+    }
+
+    /**
+     * One reply from one provider, without tools when that provider is known
+     * to reject them or rejects them now (FR-27), telling the user why.
+     *
+     * @param  array<string, mixed>  $aiConfig
+     * @param  array<int, Tool>  $tools
+     * @param  array<int, Message>  $history
+     */
+    private function replyWithToolFallback(array $aiConfig, array $tools, array $history, ToolSupportVerifier $verifier): string
+    {
+        if ($tools !== [] && $verifier->cached($aiConfig) === ToolSupport::Unsupported) {
+            $tools = [];
+            $this->errorMessage = self::TOOLS_UNSUPPORTED_WARNING;
+        }
+
+        try {
+            return $this->streamReply($aiConfig, $tools, $history);
+        } catch (Throwable $exception) {
+            if ($tools === [] || ! ToolSupportVerifier::indicatesUnsupportedTools($exception)) {
+                throw $exception;
+            }
+
+            $verifier->remember($aiConfig, ToolSupport::Unsupported);
+            $this->errorMessage = self::TOOLS_UNSUPPORTED_WARNING;
+
+            return $this->streamReply($aiConfig, [], $history);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $failed
+     * @param  array<string, mixed>  $backup
+     */
+    public static function fallbackNotice(array $failed, array $backup): string
+    {
+        return sprintf(
+            '%s tidak bisa dihubungi, jadi jawaban ini dari penyedia cadangan %s (%s).',
+            ProviderFallback::label($failed['provider']),
+            ProviderFallback::label($backup['provider']),
+            $backup['model'],
+        );
     }
 
     /**

@@ -64,9 +64,10 @@ class ChatHistorySeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $logs = ToolExecutionLog::with(['chatMessage', 'loggable'])->get();
+        $logs = ToolExecutionLog::with(['chatMessage.chatSession', 'loggable'])->get();
 
-        $this->assertSame(2 * ChatHistorySeeder::TURNS * ChatHistorySeeder::LOGS_PER_REPLY, $logs->count());
+        $originalLogs = $logs->filter(fn (ToolExecutionLog $log): bool => $log->chatMessage->chatSession->title === ChatHistorySeeder::TITLE);
+        $this->assertSame(2 * ChatHistorySeeder::TURNS * ChatHistorySeeder::LOGS_PER_REPLY, $originalLogs->count());
 
         foreach ($logs as $log) {
             $this->assertNotNull($log->chatMessage);
@@ -124,5 +125,62 @@ class ChatHistorySeederTest extends TestCase
         $this->seed(ChatHistorySeeder::class);
 
         $this->assertSame(0, ChatSession::count());
+    }
+
+    public function test_each_demo_project_gets_the_titled_conversations_too(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::where('email', 'admin@example.com')->sole();
+
+        foreach (Project::whereIn('name', ['Local MySQL Playground', 'Local Postgres Playground'])->get() as $project) {
+            $past = ChatSession::whereBelongsTo($admin)->whereBelongsTo($project)->where('title', '!=', 'Playground chat')
+                ->with('messages.toolExecutionLogs')->get();
+
+            $this->assertCount(1 + count(ChatHistorySeeder::TITLES), $past);
+            $this->assertEqualsCanonicalizing([ChatHistorySeeder::TITLE, ...ChatHistorySeeder::TITLES], $past->pluck('title')->all());
+
+            foreach ($past->whereIn('title', ChatHistorySeeder::TITLES) as $session) {
+                $this->assertCount(ChatHistorySeeder::SHORT_TURNS * 2, $session->messages);
+                $this->assertTrue($session->created_at->lte(now()->subDays(4)), 'Older than the demo conversations.');
+                $this->assertTrue($session->created_at->gte(now()->subDays(31)));
+
+                foreach ($session->messages->where('role', ChatRole::Assistant) as $reply) {
+                    $this->assertContains($reply->toolExecutionLogs->count(), [1, 2]);
+                }
+            }
+        }
+    }
+
+    public function test_the_extra_history_is_the_same_on_every_run(): void
+    {
+        $snapshot = fn (): array => ToolExecutionLog::with('chatMessage.chatSession')->get()
+            ->map(fn (ToolExecutionLog $log): string => $log->chatMessage->chatSession->title.'|'.$log->tool_name.'|'.$log->status->value)
+            ->sort()->values()->all();
+
+        $this->seed(DatabaseSeeder::class);
+        $first = $snapshot();
+
+        ToolExecutionLog::query()->delete();
+        ChatMessage::query()->delete();
+        ChatSession::where('title', '!=', 'Playground chat')->delete();
+        $this->seed(ChatHistorySeeder::class);
+
+        $this->assertSame($first, $snapshot());
+    }
+
+    public function test_the_history_page_can_search_and_page_through_the_seed(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::where('email', 'admin@example.com')->sole());
+
+        $this->get(route('chat.history', ['q' => 'deadlock']))
+            ->assertOk()
+            ->assertViewHas('sessions', fn ($sessions): bool => $sessions->count() === 2
+                && $sessions->every(fn (ChatSession $session): bool => $session->title === 'Deadlock di tabel payments'));
+
+        $this->get(route('chat.history'))
+            ->assertOk()
+            ->assertSee('Halaman 1 dari 2')
+            ->assertSee('rel="next"', false);
     }
 }

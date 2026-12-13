@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "filament/filament": "^4.0",
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
@@ -60,7 +61,8 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
+            "@php artisan package:discover --ansi",
+            "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
@@ -80,6 +82,26 @@
         "native:dev": [
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -k -c \"#93c5fd,#c4b5fd\" \"php artisan native:run --no-interaction\" \"npm run dev\" --names=app,vite"
+        ],
+        "native:build:win": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@php artisan native:build win x64 --no-interaction"
+        ],
+        "native:build:mac": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@php artisan native:build mac arm64 --no-interaction"
+        ],
+        "native:build:mac-intel": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@php artisan native:build mac x64 --no-interaction"
+        ],
+        "native:build:linux": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run build",
+            "@php artisan native:build linux x64 --no-interaction"
         ]
     },
     "extra": {

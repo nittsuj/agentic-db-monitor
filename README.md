@@ -12,6 +12,7 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 - **Dashboard** (`/dashboard`): a KPI row, metric charts over 5m/15m/1h/6h/24h/48h, threshold breach flags (managed under **Thresholds**, `/thresholds`), and a source badge (Live or DBPA replay). For replay data a panel lists the five signals that deviate most between the anomaly and the Normal window.
 - **Projects**: the sidebar switches the active project. **Kelola** edits a project's connection (an empty password keeps the stored one) or deletes it together with its chat, metrics, thresholds, and pending proposals; the audit log is kept.
 - **Settings** (`/settings/ai`): choose the AI provider. The ITS LLM gateway (`https://senopati.its.ac.id/llm-gateway/v1`, model `qwen3:14b`) is the default; Ollama and OpenAI are still available. The API key is encrypted with `APP_KEY`. **Tes koneksi** checks the endpoint and reports whether it supports function calling.
+- **Backup provider:** when the active provider can't be reached (connection error, timeout or a 5xx answer), the chat page and `/api/chat-ai` retry that reply once on Senopati ITS, using its saved settings, and the chat says so. It only happens when a Senopati key is saved in Settings, and only before any text or tool call of the reply, so an answer never mixes two models. A wrong key or an unknown model is reported as an error instead, because switching provider wouldn't fix it. `LLM_FALLBACK_PROVIDER` picks another backup; empty turns it off.
 - **Monitoring**: a scheduled collector records `connection_pool_used` and `slow_queries_per_min` for every active project every five minutes, evaluates enabled thresholds, and stores one database notification per breach per 15-minute cooldown.
 - **Retention**: metric samples older than 48 hours are pruned hourly; `php artisan telemetry:clear` clears them on demand.
 
@@ -91,7 +92,7 @@ Notes:
 
 Requirements:
 
-- PHP 8.4 or newer (the locked dependencies need it; `composer.json` alone says ^8.3)
+- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6; `composer.json` alone says ^8.3)
 - Composer
 - Node.js + npm
 - SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
@@ -116,20 +117,76 @@ php artisan queue:work
 
 The app also ships as a desktop app built with [NativePHP](https://nativephp.com). It uses SQLite and starts its own queue worker, so it needs no web server, database server, or `queue:work` terminal.
 
+### Dependencies per operating system
+
+| | Windows 10/11 | macOS 12+ | Linux (x64) |
+|---|---|---|---|
+| PHP 8.4.1 to 8.5 and Composer | [php.new](https://php.new), Herd or windows.php.net | Homebrew `php@8.4`, `composer` | distribution packages, or php.new when the distribution's PHP is outside 8.4.1 to 8.5 |
+| PHP extensions | `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`, `curl`, `zip`, `fileinfo`, `tokenizer`, `dom`, `xml`; `pdo_mysql` / `pdo_pgsql` to monitor MySQL / PostgreSQL | same | same |
+| Node.js 22+ and npm | winget `OpenJS.NodeJS.LTS` (Chocolatey `nodejs-lts` where winget is missing) | Homebrew `node@22` | distribution, or NodeSource 22.x |
+| Git | winget `Git.Git` (or Chocolatey `git`) | Xcode Command Line Tools | `git` |
+| OpenSSH client (SSH tunnels only) | Windows feature `OpenSSH.Client` | built in | `openssh-client` / `openssh-clients` / `openssh` |
+| Build tools | none extra | Xcode Command Line Tools (for the `.dmg`) | `fakeroot`, `dpkg`, `rpm` |
+| Runtime libraries | none extra | none extra | GTK 3, NSS, ALSA, GBM, libnotify, XScrnSaver, libsecret, and `libfuse2` to start the AppImage |
+| Installer produced | `.exe` (NSIS) | `.dmg` | `.AppImage` and `.deb` |
+
+One script per system checks all of this, installs only what is missing, and then prepares the project (`composer install`, `npm ci`, `.env`, app key, SQLite database, migrations, frontend build, `native:install`). Run it with `--check` / `-Check` first to see what it would install.
+
+```bash
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts\desktop\setup-windows.ps1 -Check
+powershell -ExecutionPolicy Bypass -File scripts\desktop\setup-windows.ps1
+
+# macOS
+bash scripts/desktop/setup-macos.sh --check
+bash scripts/desktop/setup-macos.sh
+
+# Linux (apt, dnf or pacman)
+bash scripts/desktop/setup-linux.sh --check
+bash scripts/desktop/setup-linux.sh
+```
+
+Add `-SkipProject` / `--skip-project` to install the tools only. Installing the Windows OpenSSH client needs an administrator shell; the script prints the command when it is not run as one.
+
+### Testing the setup scripts without every machine
+
+The **Desktop dependencies** workflow (`.github/workflows/desktop-deps.yml`) runs each script on machines you do not need to own. It runs on pull requests that touch `scripts/desktop/`, and from the Actions tab.
+
+| Job | Where it runs | What it proves |
+|---|---|---|
+| Lint | Ubuntu runner | ShellCheck on the bash scripts, PSScriptAnalyzer on the PowerShell script |
+| Linux | fresh `ubuntu:22.04`, `ubuntu:24.04`, `debian:12`, `debian:13`, `fedora:latest` and `archlinux:latest` containers | install from almost nothing on apt, dnf and pacman, including the php.new and NodeSource fallbacks for older releases |
+| macOS | `macos-15` (Apple silicon) and `macos-15-intel` runners | the Homebrew path on both architectures |
+| Windows | `windows-latest` runner | the PowerShell path, the Chocolatey fallback (runners have no winget) and enabling PHP extensions in `php.ini` |
+
+Each job checks, installs, prepares the project, and checks again; the last check must pass. The macOS and Windows runners come with PHP, Node.js and Git preinstalled, so those jobs mostly test what the script adds on top. The Linux containers are the close match for a brand-new machine.
+
+To try a script by hand without the machine:
+
+- **Linux:** run it in a container, for example `docker run --rm -it -v "$PWD:/app" -w /app ubuntu:24.04 bash scripts/desktop/setup-linux.sh`, or in WSL on Windows.
+- **Windows:** a VirtualBox or Hyper-V VM with Microsoft's free Windows evaluation image, or Windows Sandbox on Windows Pro and Enterprise.
+- **macOS:** only on Apple hardware (Apple's licence does not allow macOS VMs on other machines), so use the workflow's macOS runners.
+
+### Run and build
+
 Run it during development:
 
 ```bash
 composer native:dev
 ```
 
-Build an installer (do the Local setup steps first, and set `APP_NAME` in `.env`, since it becomes the app's name):
+Build an installer (set `APP_NAME` in `.env` first, since it becomes the app's name). Each system builds its own installer: a `.dmg` can only be made on a Mac.
 
 ```bash
-npm run build
-php artisan native:build linux x64   # or: win, mac
+composer native:build:win         # Windows x64 .exe
+composer native:build:mac         # macOS Apple silicon .dmg
+composer native:build:mac-intel   # macOS Intel .dmg
+composer native:build:linux       # Linux x64 .AppImage and .deb
 ```
 
-The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+These run `npm run build` and then `php artisan native:build <os> <arch>`. The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly when calling `native:build` yourself: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+
+To build all four installers without owning all three systems, run the **Desktop build** workflow (`.github/workflows/desktop-build.yml`) from the Actions tab, or push a tag such as `v1.2.0`. It builds on Windows, macOS (Apple silicon and Intel) and Ubuntu runners and attaches each installer to the run. The macOS builds are not signed or notarized; macOS asks users to confirm with right-click > Open the first time.
 
 What the desktop app adds:
 
@@ -357,6 +414,33 @@ php artisan assistant:eval "Hatch Inventory (local)" --provider=ollama --timeout
 
 Do not commit the `--json` files.
 
+## Search, tool logs and admin overview
+
+**Chat history search** (`/chat/history`). The search box matches a conversation's title, its project's name, or the text of any of its messages. The select narrows the list to one project. Both are plain GET parameters (`?q=deadlock&project=<uuid>`), so a search can be bookmarked and the back button works. The list shows 15 conversations a page. `ChatHistoryController::index()` builds the query with `when()`, one condition per filter, and `paginate(15)->withQueryString()` keeps `q` and `project` on the "Berikutnya" and "Sebelumnya" links. The ownership filter (`whereBelongsTo($user)`) is always applied first, and the three search conditions sit in one `where()` group, so a search never shows another user's chats.
+
+![Chat history with a search for "tabel"](screenshots/chat-history-search.png)
+
+**Log alat** (`/tools/logs`, linked from the history page). Every tool the agents ran for you, newest first, 20 a page. Filter by text (tool name or arguments), status (`success` or `error`) and agent; the filters stay on the page links. Each row opens its arguments and the first 500 characters of the result, and **Buka** jumps to the conversation. You only see your own calls: those made in your chats, and those made with your API token (marked **API**). The page loads its rows, their agents and their messages in a fixed number of queries, however many rows there are.
+
+![Tool log filtered to errors](screenshots/tool-logs.png)
+
+**Ringkasan** (`/panel`). An overview of the whole app, built with [Filament](https://filamentphp.com) v4. Filament runs on Livewire, like the rest of the app, so it adds no second front-end stack. It uses the app's own login. Every number is one `count()` query:
+
+| Widget | Counts |
+|---|---|
+| Pengguna | registered users |
+| Project | monitored databases |
+| Percakapan | chat sessions, with the number of messages |
+| Panggilan alat (7 hari) | tool calls in the last 7 days, and how many failed |
+| Menunggu persetujuan | SQL proposals still pending |
+| Pemindaian | schema scans, and how many failed |
+
+Below them, a bar chart shows the five most used tools (one `group by` query), and a table lists the latest SQL actions from the action log, searchable by project and command. The panel is open to every signed-in user for now and becomes admin-only once RBAC is merged.
+
+![Ringkasan admin overview](screenshots/admin-overview.png)
+
+The demo seed adds 12 titled conversations per demo project (`ChatHistorySeeder`), so there are enough rows to search and page through. Try searching for `deadlock`.
+
 ## Tests
 
 ```bash
@@ -384,5 +468,7 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_US
 ```
 
 ## Docs
+
+- [ASET-DAN-LISENSI.md](ASET-DAN-LISENSI.md): which UI assets are the team's own work and which third-party components are used under which licence (for the HKI registration).
 
 Design documents are in `docs/`: high-level design, ERD, user stories, naming conventions, and per-flow activity and sequence diagrams. The Livewire chat workspace (component events, flow diagram, screenshots) is described in [LIVEWIRE_CHAT.md](LIVEWIRE_CHAT.md).
