@@ -10,6 +10,7 @@ use App\Models\AiSetting;
 use App\Models\PendingAction;
 use App\Models\Project;
 use App\Services\Ai\AiProviderConfig;
+use App\Support\Rbac;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\View\View;
@@ -55,6 +56,8 @@ class Sidebar extends Component
      */
     public function resetDemoData(): void
     {
+        $this->authorize(Rbac::RESET_DEMO_DATA);
+
         Artisan::call('db:seed', [
             '--class' => DemoSeeder::class,
             '--force' => true,

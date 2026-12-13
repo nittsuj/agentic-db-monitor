@@ -74,6 +74,8 @@ class SidebarTest extends TestCase
 
     public function test_restores_the_demo_data(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
+
         $this->seed(DemoSeeder::class);
 
         $project = Project::query()->orderBy('created_at')->firstOrFail();

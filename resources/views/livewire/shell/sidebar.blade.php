@@ -122,11 +122,13 @@
                 Tema
             </button>
 
-            <button type="button" class="side-link" wire:click="resetDemoData"
-                    wire:confirm="Pulihkan data demo? Data yang kamu buat sendiri tidak akan dihapus.">
-                <svg class="od-icon"><use href="#i-broom" /></svg>
-                Data demo
-            </button>
+            @can('reset-demo-data')
+                <button type="button" class="side-link" wire:click="resetDemoData"
+                        wire:confirm="Pulihkan data demo? Data yang kamu buat sendiri tidak akan dihapus.">
+                    <svg class="od-icon"><use href="#i-broom" /></svg>
+                    Data demo
+                </button>
+            @endcan
         </div>
     </div>
 </aside>
