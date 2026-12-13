@@ -25,6 +25,7 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 	- [Verifying no N+1](#verifying-no-n1)
 - [Measuring the assistant's correctness](#measuring-the-assistants-correctness)
 - [Tests](#tests)
+- [Team and workflow](#team-and-workflow)
 - [Docs](#docs)
 
 ## How it works
@@ -902,6 +903,27 @@ The suite runs on in-memory SQLite by default. To run all of it against MySQL, t
 ```bash
 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_USERNAME=root DB_PASSWORD=secret DB_URL= php artisan test
 ```
+
+## Team and workflow
+
+### Roles
+
+| Name | GitHub | Role | Main areas |
+| --- | --- | --- | --- |
+| Mario Napitupulu | Kenzy-TC | Backend developer | Tool registry, Log Reader, mutation executor |
+| Dzuhrillah Hendraines | dzuhrillah14 | Backend developer | Database schema, tool logs, RBAC |
+| Raymond Pardosi | Shadow2j | Frontend (Livewire) | Chat workspace, session list, tool log panel |
+| Indra Wahyu Tirtayasa | Theluckybro | Frontend (Livewire) | Dashboard, search, admin panel |
+| Justin Valentino | nittsuj | AI integration lead | System prompt, providers, tool calling |
+| Brave Juliada | Brave110705 | QA & packaging lead | Tests, CI, README, NativePHP build |
+
+### Git workflow
+
+- `main` holds stable, demo-ready code. Pull requests merge straight into `main`.
+- Each task is developed on a dedicated branch (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
+- Every change goes through a pull request (using [.github/pull_request_template.md](.github/pull_request_template.md)) with at least one teammate review and green GitHub Actions CI checks (`Tests`, `Code style (Pint)`, `Front-end build`) before merging.
+- Commit messages follow `type(scope): summary` (for example, `docs(readme): document the API contract`), keeping one logical change per commit.
+- Larger features are broken down into atomic commits per pull request.
 
 ## Docs
 
