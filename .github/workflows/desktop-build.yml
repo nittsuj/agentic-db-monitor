@@ -269,17 +269,6 @@ jobs:
       - name: Build installer
         run: php artisan native:build ${{ matrix.os }} ${{ matrix.arch }} --no-interaction
 
-      # The app runs this same php.exe on launch; without its DLLs it exits 0xC0000135
-      # and the window never opens.
-      - name: Check the packaged PHP starts (Windows)
-        if: matrix.os == 'win'
-        shell: bash
-        run: |
-          set -euo pipefail
-          resources="nativephp/electron/dist/win-unpacked/resources/build"
-          cd "$resources/app"
-          PATH="/c/Windows/System32:/c/Windows" ../php/php.exe artisan --version
-
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -291,6 +280,24 @@ jobs:
             nativephp/electron/dist/*.zip
             nativephp/electron/dist/*.AppImage
             nativephp/electron/dist/*.deb
+
+      # After the upload, so a failure still leaves the installer to download. The app
+      # runs this same php.exe on launch; without its DLLs it exits 0xC0000135.
+      - name: Check the packaged PHP starts (Windows)
+        if: matrix.os == 'win'
+        shell: bash
+        run: |
+          set -euo pipefail
+          resources="nativephp/electron/dist/win-unpacked/resources/build"
+          # The app gives PHP a writable storage folder (LARAVEL_STORAGE_PATH) and runs
+          # artisan optimize with it; a fresh build has no cached config, so without it
+          # Laravel looks for storage/framework/views inside the package and fails with
+          # "Please provide a valid cache path".
+          storage="$RUNNER_TEMP/php-check-storage"
+          mkdir -p "$storage"/framework/{views,cache,sessions} "$storage/logs"
+          cd "$resources/app"
+          LARAVEL_STORAGE_PATH="$(cygpath -w "$storage")" PATH="/c/Windows/System32:/c/Windows" \
+            ../php/php.exe artisan --version
 
       # Runs the built app (unpacked, so nothing is installed) through
       # scripts/desktop/smoke-test.mjs. After the upload, so a failure still leaves
