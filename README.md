@@ -8,6 +8,7 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 
 - [How it works](#how-it-works)
 - [How it works: diagrams](#how-it-works-diagrams)
+- [Screenshots](#screenshots)
 - [Diagnostic tools](#diagnostic-tools)
 	- [Why analyze_table_bloat returns 20 tables](#why-analyze_table_bloat-returns-20-tables)
 - [Scheduled jobs](#scheduled-jobs)
@@ -148,6 +149,44 @@ sequenceDiagram
 - Locally, run `php artisan queue:work` to process `ScanDatabase` and scheduled `CollectMetrics` jobs.
 - The desktop build starts a worker automatically (`queue_workers` in `config/nativephp.php`).
 - `CollectMetrics` is scheduled every 5 minutes in `routes/console.php`.
+
+## Screenshots
+
+**Dashboard:** KPI metric cards, charts, and active project health status.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Chat workspace:** sessions on the left, the conversation in the middle, and tool output on the right.
+
+![Chat workspace](docs/screenshots/chat-workspace.png)
+
+**Streaming response:** send button disabled while the assistant streams its reply.
+
+![Loading state while the AI answers](docs/screenshots/chat-loading.png)
+
+**Code panel:** syntax-highlighted code blocks from the latest assistant reply.
+
+![Code panel](docs/screenshots/chat-code-panel.png)
+
+**Tool log panel:** recent tool executions recorded for the active chat session.
+
+![Tool log panel](docs/screenshots/tool-log-panel.png)
+
+**Chat history:** full conversation view with expanded tool execution logs.
+
+![Chat history](docs/screenshots/chat-history.png)
+
+**Approvals queue:** pending SQL mutation proposals awaiting explicit approval.
+
+![Approvals queue](docs/screenshots/approvals.png)
+
+**Schema scan:** background scan progress bar updated via `wire:poll`.
+
+![Scan progress bar](docs/screenshots/scan-progress.png)
+
+**Desktop app:** the NativePHP desktop window running locally.
+
+![Desktop app](docs/screenshots/desktop-app.png)
 
 ## Diagnostic tools
 
@@ -787,8 +826,7 @@ Then:
 2. Open **Chat diagnostik → Riwayat** and open (**Buka**) a conversation with **12** messages from 2 days ago. That is the seeded one, with 18 tool logs from all three agents.
 3. Open the Debugbar **Queries** tab. The history adds 7 queries (`chat_sessions`, `projects`, `chat_messages`, `tool_execution_logs` and the three agent tables), each with `where … in (…)`, and none per message or per log. The rest of the count is login and the page layout. One layout query, the project list, runs twice because two layout components load it; it does not grow with the conversation.
 
-<!-- Debugbar screenshot of the Queries tab on the chat history page: -->
-<!-- ![Laravel Debugbar: chat history queries](docs/images/debugbar-chat-history.png) -->
+![Laravel Debugbar: chat history queries](docs/screenshots/debugbar-chat-history.png)
 
 Stop it with Ctrl+C. Everything these steps create is ignored by git (`vendor/`, `node_modules/`, `public/build/`, `database/debugbar.sqlite`, files under `storage/`) and stays owned by your user.
 
