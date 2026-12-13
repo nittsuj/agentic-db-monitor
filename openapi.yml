@@ -116,13 +116,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ValidationErrorResponse'
         '429':
-          description: Rate limit exceeded
+          description: Rate limit exceeded, by this API or by the AI provider
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageErrorResponse'
         '502':
-          description: Upstream AI provider request failed
+          description: The AI provider rejected the request (for example a bad key or an unknown model)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '503':
+          description: The AI provider could not be reached
           content:
             application/json:
               schema:
@@ -136,7 +142,8 @@ paths:
         Streams `delta` events (`{"text": "..."}`) as chunks arrive, followed by
         a `done` event containing the same payload as `POST /api/chat-ai`
         (`ChatAiData`), or an `error` event (`{"message": "..."}`) if the
-        provider fails after headers are sent. Requires token ability `chat:ai`.
+        provider fails. Provider failures always arrive as this event, never
+        as an HTTP error status. Requires token ability `chat:ai`.
       security:
         - bearerAuth: []
       requestBody:
@@ -240,6 +247,10 @@ paths:
             example: read_log
       requestBody:
         required: true
+        description: >
+          The arguments of the tool named in the path, as listed by
+          `GET /api/tools`. `read_log` is the only tool today, so this schema
+          shows its arguments.
         content:
           application/json:
             schema:
@@ -478,8 +489,11 @@ components:
 
     ValidationErrorResponse:
       type: object
-      required: [message, errors]
+      required: [status, message, errors]
       properties:
+        status:
+          type: string
+          enum: [error]
         message:
           type: string
           example: The prompt is required.
@@ -492,8 +506,11 @@ components:
 
     MessageErrorResponse:
       type: object
-      required: [message]
+      required: [status, message]
       properties:
+        status:
+          type: string
+          enum: [error]
         message:
           type: string
           example: Unauthenticated.
