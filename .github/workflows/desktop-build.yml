@@ -34,28 +34,31 @@ jobs:
             runner: macos-latest
             os: mac
             arch: arm64
-            spc: spc-macos-aarch64
+            spc: spc-macos-aarch64.tar.gz
           - label: macOS Intel
             runner: macos-15-intel
             os: mac
             arch: x64
-            spc: spc-macos-x86_64
+            spc: spc-macos-x86_64.tar.gz
           - label: Linux x64
             runner: ubuntu-22.04
             os: linux
             arch: x64
-            spc: spc-linux-x86_64
+            spc: spc-linux-x86_64.tar.gz
 
     env:
       # No signing identity on the runners: skip the search instead of failing.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The PHP that goes inside the installer. NativePHP's ready-made binaries
       # have no MySQL or Postgres drivers, so the app could not connect to any
-      # target database. We build our own with static-php-cli: the extensions
-      # those binaries have, plus pdo_mysql and pdo_pgsql. (sqlite3 is added by
-      # static-php-cli itself, because pdo_sqlite depends on it.)
+      # target database. We build our own the way NativePHP builds theirs
+      # (github.com/NativePHP/php-bin, .github/workflows/build-php-*.yml):
+      # the same static-php-cli release, extensions and libraries, plus
+      # mysqlnd, pdo_mysql, pgsql and pdo_pgsql.
+      SPC_VERSION: '2.8.5'
       PHP_BUNDLE_VERSION: '8.4'
-      PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
+      PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,mbregex,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,sqlite3,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
+      PHP_BUNDLE_LIBS: libjpeg,freetype,libwebp
 
     steps:
       - uses: actions/checkout@v4
@@ -82,8 +85,12 @@ jobs:
           path: php-bundle
           key: php-bundle-${{ matrix.os }}-${{ matrix.arch }}-${{ env.PHP_BUNDLE_VERSION }}-${{ hashFiles('.github/workflows/desktop-build.yml') }}
 
-      - name: Build the bundled PHP with static-php-cli
-        if: steps.php-bundle-cache.outputs.cache-hit != 'true'
+      - name: Install macOS build tools for static-php-cli
+        if: matrix.os == 'mac' && steps.php-bundle-cache.outputs.cache-hit != 'true'
+        run: brew install automake gzip
+
+      - name: Build the bundled PHP (Linux, macOS)
+        if: matrix.os != 'win' && steps.php-bundle-cache.outputs.cache-hit != 'true'
         shell: bash
         env:
           # static-php-cli downloads sources from GitHub; the token avoids rate limits.
@@ -93,32 +100,60 @@ jobs:
           bundle_dir="$PWD/php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}"
           # Work outside the checkout, so the PHP sources don't end up in the app.
           mkdir -p "$RUNNER_TEMP/spc" && cd "$RUNNER_TEMP/spc"
-          # On Windows, Git Bash's GNU tar can't read D:\ paths; static-php-cli
-          # needs Windows' own tar.exe, so System32 goes first.
-          if [[ "${{ matrix.os }}" == "win" ]]; then
-            export PATH="/c/Windows/System32:$PATH"
+          curl -fsSL -o spc.tar.gz "https://github.com/crazywhalecc/static-php-cli/releases/download/$SPC_VERSION/${{ matrix.spc }}"
+          tar -xzf spc.tar.gz && chmod +x spc
+
+          if [[ "${{ matrix.os }}" == "linux" ]]; then
+            # doctor builds musl 1.2.5 from musl.libc.org, which is sometimes down.
+            # Debian's copy is the same file (same SHA-256), so put it where
+            # static-php-cli looks first.
+            mkdir -p downloads
+            curl -fsSL --retry 3 -o downloads/musl-1.2.5.tar.gz \
+              https://deb.debian.org/debian/pool/main/m/musl/musl_1.2.5.orig.tar.gz
+            echo 'a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4  downloads/musl-1.2.5.tar.gz' | sha256sum -c -
+            echo '{"musl-1.2.5":{"source_type":"archive","filename":"musl-1.2.5.tar.gz","move_path":null,"lock_as":1}}' > downloads/.lock.json
           fi
-          # Keep the file name: on Windows it must end in .exe to run.
-          spc="./${{ matrix.spc }}"
-          curl -fsSL -o "$spc" "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/${{ matrix.spc }}"
-          chmod +x "$spc"
-          "$spc" doctor --auto-fix
-          "$spc" download --with-php="$PHP_BUNDLE_VERSION" --for-extensions="$PHP_BUNDLE_EXTENSIONS" --prefer-pre-built
-          # The pre-built SQLite lacks SQLITE_ENABLE_COLUMN_METADATA, which
-          # static-php-cli's sqlite3 self-test requires. Fetch its source instead,
-          # so it's compiled with that flag.
-          "$spc" download --for-libs=sqlite --ignore-cache-sources=sqlite
-          "$spc" build "$PHP_BUNDLE_EXTENSIONS" --build-cli
+
+          ./spc doctor --auto-fix
+          ./spc download --with-php="$PHP_BUNDLE_VERSION" --for-extensions="$PHP_BUNDLE_EXTENSIONS" --prefer-pre-built --retry=3
+          ./spc build --build-cli "$PHP_BUNDLE_EXTENSIONS" --with-libs="$PHP_BUNDLE_LIBS"
 
           # NativePHP reads <NATIVEPHP_PHP_BINARY_PATH>bin/<os>/<arch>/php-<version>.zip,
-          # a zip holding only the php (or php.exe) binary.
+          # a zip holding only the php binary.
           mkdir -p "$bundle_dir"
-          if [[ "${{ matrix.os }}" == "win" ]]; then
-            # From inside the folder, so the zip holds php.exe and not buildroot\bin\php.exe.
-            (cd buildroot/bin && 7z a -tzip "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" php.exe)
-          else
-            zip -j "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" buildroot/bin/php
-          fi
+          (cd buildroot/bin && zip "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" php)
+
+      # PowerShell, like NativePHP: Git Bash's tar can't handle D:\ paths.
+      - name: Build the bundled PHP (Windows)
+        if: matrix.os == 'win' && steps.php-bundle-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZSTD_VERSION: v1.5.7
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $bundleDir = Join-Path $PWD 'php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}'
+          $work = Join-Path $env:RUNNER_TEMP 'spc'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Set-Location $work
+          Invoke-WebRequest -Uri "https://github.com/crazywhalecc/static-php-cli/releases/download/$env:SPC_VERSION/${{ matrix.spc }}" -OutFile spc.exe
+
+          ./spc.exe doctor --auto-fix
+          ./spc.exe download --with-php=$env:PHP_BUNDLE_VERSION --for-extensions="$env:PHP_BUNDLE_EXTENSIONS" --prefer-pre-built --retry=3
+
+          # The curl extension needs a static libzstd on Windows; NativePHP stages it the same way.
+          Invoke-WebRequest -Uri "https://github.com/facebook/zstd/releases/download/$env:ZSTD_VERSION/zstd-$env:ZSTD_VERSION-win64.zip" -OutFile zstd.zip
+          Expand-Archive -Path zstd.zip -DestinationPath .
+          New-Item -ItemType Directory -Force -Path buildroot/lib, buildroot/include | Out-Null
+          Copy-Item "zstd-$env:ZSTD_VERSION-win64/static/libzstd_static.lib" buildroot/lib/libzstd.lib
+          Copy-Item "zstd-$env:ZSTD_VERSION-win64/include/*.h" buildroot/include/
+
+          ./spc.exe build --build-cli "$env:PHP_BUNDLE_EXTENSIONS" --with-libs="$env:PHP_BUNDLE_LIBS"
+
+          # A zip holding only php.exe, as NativePHP expects.
+          New-Item -ItemType Directory -Force -Path $bundleDir | Out-Null
+          Compress-Archive -Path buildroot/bin/php.exe -DestinationPath (Join-Path $bundleDir "php-$env:PHP_BUNDLE_VERSION.zip") -Force
 
       - name: Check the bundled PHP has the database drivers
         shell: bash
