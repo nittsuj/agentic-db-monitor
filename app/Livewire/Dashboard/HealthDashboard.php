@@ -6,6 +6,7 @@ namespace App\Livewire\Dashboard;
 
 use App\Enums\ActionStatus;
 use App\Enums\MetricKey;
+use App\Enums\ThresholdOperator;
 use App\Models\ActionLog;
 use App\Models\PendingAction;
 use App\Models\Project;
@@ -39,23 +40,6 @@ class HealthDashboard extends Component
     ];
 
     public const DEFAULT_RANGE = 1440;
-
-    /**
-     * The KPI cards of the dashboard specification, in order.
-     *
-     * @var array<int, array{key: string, secondary: string|null}>
-     */
-    public const KPI_CARDS = [
-        ['key' => 'connection_pool_used', 'secondary' => null],
-        ['key' => 'active_connections', 'secondary' => null],
-        ['key' => 'locks', 'secondary' => null],
-        ['key' => 'long_running_queries', 'secondary' => null],
-        ['key' => 'lock_waiting_sessions', 'secondary' => null],
-        ['key' => 'cpu_user_pct', 'secondary' => null],
-        ['key' => 'load_1m', 'secondary' => null],
-        ['key' => 'commits', 'secondary' => 'rollback_ratio'],
-        ['key' => 'buffer_hit_ratio', 'secondary' => null],
-    ];
 
     #[Url]
     public int $minutes = self::DEFAULT_RANGE;
@@ -101,57 +85,68 @@ class HealthDashboard extends Component
     }
 
     /**
-     * The KPI row of the dashboard specification.
+     * Every collected metric with its chart data and threshold verdict, in the
+     * MetricKey order: feeds the stat cards, the trend tabs and the health card.
      *
-     * @return array<int, array<string, mixed>>
+     * @return Collection<string, array<string, mixed>>
      */
     #[Computed]
-    public function kpis(): array
+    public function trends(): Collection
     {
-        if ($this->project === null) {
-            return [];
-        }
-
         $series = $this->series;
         $limits = $this->thresholds->where('enabled', true)->groupBy('key');
-        $driver = $this->project->driver;
-        $cards = [];
+        $order = array_flip(MetricKey::values());
 
-        foreach (self::KPI_CARDS as $card) {
-            $metricKey = MetricKey::tryFrom($card['key']);
+        return $series
+            ->sortBy(fn (array $entry, string $key): int => $order[$key] ?? PHP_INT_MAX)
+            ->map(function (array $entry, string $key) use ($limits): array {
+                $metricKey = MetricKey::tryFrom($key);
+                $thresholds = $limits->get($key, collect());
+                $breaches = fn (float $value): bool => $thresholds->contains(
+                    fn (Threshold $threshold): bool => $threshold->isBreachedBy($value)
+                );
+                $values = $entry['values'];
+                $breachedBy = $thresholds->first(fn (Threshold $threshold): bool => $threshold->isBreachedBy((float) $entry['latest']));
 
-            if ($metricKey === null || ! $metricKey->availableFor($driver)) {
-                continue;
-            }
+                // The line drawn on the chart: the tightest upper limit, else the tightest lower one.
+                $upper = $thresholds->filter(fn (Threshold $t): bool => in_array($t->operator, [ThresholdOperator::Gt, ThresholdOperator::Gte], true));
+                $lower = $thresholds->filter(fn (Threshold $t): bool => in_array($t->operator, [ThresholdOperator::Lt, ThresholdOperator::Lte], true));
+                [$limit, $breachSide] = match (true) {
+                    $upper->isNotEmpty() => [$upper->min('value'), 'above'],
+                    $lower->isNotEmpty() => [$lower->max('value'), 'below'],
+                    // = and ≠ have no side to shade.
+                    default => [$thresholds->min('value'), null],
+                };
 
-            $entry = $series->get($card['key']);
-            $secondary = $card['secondary'] === null ? null : $series->get($card['secondary']);
-            $thresholds = $limits->get($card['key'], collect());
-            $breachedBy = $entry === null
-                ? null
-                : $thresholds->first(fn (Threshold $threshold): bool => $threshold->isBreachedBy((float) $entry['latest']));
+                return $entry + [
+                    'label' => $metricKey?->displayName() ?? $key,
+                    'unit' => $metricKey?->unit() ?? '',
+                    'warns' => $metricKey?->higherIsWorse() ?? true,
+                    'delta' => (float) $entry['latest'] - (float) $values->first(),
+                    'limit' => $limit,
+                    'breach_side' => $breachSide,
+                    'breached' => $breachedBy !== null,
+                    'rule' => $breachedBy === null
+                        ? null
+                        : $breachedBy->operator->symbol().' '.self::formatNumber($breachedBy->value),
+                    // Share of the range spent within every enabled threshold; null without one.
+                    'within_pct' => $thresholds->isEmpty() || $values->isEmpty()
+                        ? null
+                        : round(100 * $values->reject($breaches)->count() / $values->count()),
+                ];
+            });
+    }
 
-            $cards[] = [
-                'key' => $card['key'],
-                'label' => $metricKey->displayName(),
-                'unit' => $metricKey->unit(),
-                'value' => $entry['latest'] ?? null,
-                'values' => $entry['values'] ?? collect(),
-                'secondary' => $secondary === null ? null : [
-                    'key' => $card['secondary'],
-                    'label' => MetricKey::tryFrom($card['secondary'])?->displayName() ?? $card['secondary'],
-                    'value' => $secondary['latest'] ?? null,
-                ],
-                'limit' => $thresholds->min('value'),
-                'breached' => $breachedBy !== null,
-                'rule' => $breachedBy === null
-                    ? null
-                    : $breachedBy->operator->symbol().' '.self::formatNumber($breachedBy->value),
-                'warns' => $metricKey->higherIsWorse(),
-            ];
-        }
+    /**
+     * Mean of the per-metric "within threshold" shares; null when no metric
+     * with data has an enabled threshold.
+     */
+    #[Computed]
+    public function healthScore(): ?int
+    {
+        $shares = $this->trends->pluck('within_pct')->filter(fn (?float $pct): bool => $pct !== null);
 
-        return $cards;
+        return $shares->isEmpty() ? null : (int) round($shares->avg());
     }
 
     /**
@@ -161,20 +156,20 @@ class HealthDashboard extends Component
     #[Computed]
     public function breachQuestion(): ?string
     {
-        $breached = collect($this->kpis)->filter(fn (array $kpi): bool => $kpi['breached']);
+        $breached = $this->trends->filter(fn (array $trend): bool => $trend['breached']);
 
         if ($this->project === null || $breached->isEmpty()) {
             return null;
         }
 
         // One line: the chat composer is a single-line input.
-        $metrics = $breached->map(fn (array $kpi): string => sprintf(
+        $metrics = $breached->map(fn (array $trend): string => sprintf(
             '%s = %s %s (threshold %s)',
-            $kpi['label'],
-            self::formatNumber((float) $kpi['value']),
-            $kpi['unit'],
-            $kpi['rule'],
-        ))->implode('; ');
+            $trend['label'],
+            self::formatNumber((float) $trend['latest']),
+            $trend['unit'],
+            $trend['rule'],
+        ))->values()->implode('; ');
 
         return "Di project {$this->project->name} ({$this->project->driver->value}) metrik ini melewati threshold: {$metrics}. "
             .'Apa kemungkinan penyebabnya dan langkah apa yang disarankan? Periksa dengan tool diagnostik dan ringkasan metrik.';
@@ -260,6 +255,8 @@ class HealthDashboard extends Component
     {
         return view('livewire.dashboard.health-dashboard', [
             'lastSampleAt' => $this->project?->metricSamples()->max('captured_at'),
+            'projectCount' => Project::count(),
+            'activeProjectCount' => Project::where('is_active', true)->count(),
         ]);
     }
 }

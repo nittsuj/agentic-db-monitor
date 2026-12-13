@@ -34,6 +34,7 @@ class MetricSeriesService
      *     max: float,
      *     mean: float,
      *     values: Collection<int, float>,
+     *     times: Collection<int, Carbon>,
      *     samples: int
      * }>
      */
@@ -49,7 +50,7 @@ class MetricSeriesService
         }
 
         return $samples->groupBy('key')->map(function (Collection $keySamples, string $key) use ($minutes): array {
-            $values = $this->aggregate($keySamples, $minutes);
+            [$values, $times] = $this->aggregate($keySamples, $minutes);
             $latest = $keySamples->last();
 
             return [
@@ -60,6 +61,7 @@ class MetricSeriesService
                 'max' => max($values),
                 'mean' => round(array_sum($values) / count($values), 4),
                 'values' => collect($values),
+                'times' => collect($times),
                 'samples' => $keySamples->count(),
             ];
         });
@@ -110,27 +112,35 @@ class MetricSeriesService
     }
 
     /**
+     * The chart values and, at the same index, the time each one stands for.
+     *
      * @param  Collection<int, MetricSample>  $samples
-     * @return array<int, float>
+     * @return array{0: array<int, float>, 1: array<int, Carbon>}
      */
     private function aggregate(Collection $samples, int $minutes): array
     {
         if ($minutes <= self::RAW_RANGE_MINUTES) {
-            return $samples->map(fn (MetricSample $sample): float => (float) $sample->value)->all();
+            return [
+                $samples->map(fn (MetricSample $sample): float => (float) $sample->value)->all(),
+                $samples->map(fn (MetricSample $sample): Carbon => $sample->captured_at)->all(),
+            ];
         }
 
         $key = (string) $samples->first()->key;
         $peak = in_array($key, self::PEAK_METRICS, true);
 
-        return $samples
+        $perMinute = $samples
             ->groupBy(fn (MetricSample $sample): string => $sample->captured_at->format('Y-m-d H:i'))
             ->map(function (Collection $minute) use ($peak): float {
                 $values = $minute->map(fn (MetricSample $sample): float => (float) $sample->value);
 
                 return $peak ? (float) $values->max() : (float) $values->avg();
-            })
-            ->values()
-            ->all();
+            });
+
+        return [
+            $perMinute->values()->all(),
+            $perMinute->keys()->map(fn (string $minute): Carbon => Carbon::parse($minute))->all(),
+        ];
     }
 
     /**

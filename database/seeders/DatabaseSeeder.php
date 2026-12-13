@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Jobs\CollectMetrics;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -19,5 +20,8 @@ class DatabaseSeeder extends Seeder
             // Needs DemoSeeder's user and projects.
             ChatHistorySeeder::class,
         ]);
+
+        // First pull now instead of waiting for the next 5-minute tick.
+        CollectMetrics::dispatch();
     }
 }
