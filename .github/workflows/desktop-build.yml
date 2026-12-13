@@ -252,7 +252,11 @@ jobs:
         run: |
           node - <<'EOF'
           const fs = require('fs');
-          const file = 'nativephp/electron/electron-builder.mjs';
+          // Like NativePHP's ElectronServiceProvider::electronPath: a published project
+          // in nativephp/electron if there is one, else the copy in vendor.
+          const file = fs.existsSync('nativephp/electron/package.json')
+            ? 'nativephp/electron/electron-builder.mjs'
+            : 'vendor/nativephp/desktop/resources/electron/electron-builder.mjs';
           const marker = 'extraResources: [';
           const source = fs.readFileSync(file, 'utf8');
           if (source.split(marker).length !== 2) {
@@ -287,3 +291,35 @@ jobs:
             nativephp/electron/dist/*.zip
             nativephp/electron/dist/*.AppImage
             nativephp/electron/dist/*.deb
+
+      # Runs the built app (unpacked, so nothing is installed) through
+      # scripts/desktop/smoke-test.mjs. After the upload, so a failure still leaves
+      # the installer to download.
+      - name: Smoke test the app
+        shell: bash
+        env:
+          SMOKE_TIMEOUT: '180'
+          SMOKE_SHOTS: ${{ runner.temp }}/smoke-shots
+        run: |
+          set -euo pipefail
+          dist=nativephp/electron/dist
+          case "${{ matrix.os }}" in
+            win)   exe="$dist/win-unpacked/agentic-db-monitor.exe" ;;
+            linux) exe="$dist/linux-unpacked/agentic-db-monitor" ;;
+            mac)   exe="$(ls -d "$dist"/mac*/"Agentic DB Monitor.app" | head -1)/Contents/MacOS/Agentic DB Monitor" ;;
+          esac
+          if [[ "${{ matrix.os }}" == "linux" ]]; then
+            # No display on the runner: give Electron a virtual one.
+            sudo apt-get install -y xvfb
+            xvfb-run -a npm run desktop:smoke -- "$exe"
+          else
+            npm run desktop:smoke -- "$exe"
+          fi
+
+      - name: Upload smoke test screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-shots-${{ matrix.os }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/smoke-shots
+          if-no-files-found: ignore
