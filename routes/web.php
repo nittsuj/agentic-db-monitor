@@ -25,7 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/history/{session}', [ChatHistoryController::class, 'show'])->name('chat.history.show');
     Route::get('/approvals', ApprovalQueue::class)->name('approvals');
 
-    Route::get('/settings/ai', AiSettingsForm::class)->name('settings.ai');
+    Route::get('/settings/ai', AiSettingsForm::class)->middleware('permission:manage-ai-settings')->name('settings.ai');
     Route::get('/thresholds', ThresholdManager::class)->name('thresholds');
     Route::get('/scan', ScanProgress::class)->name('scan');
 

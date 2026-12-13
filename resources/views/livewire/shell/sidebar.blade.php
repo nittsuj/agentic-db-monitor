@@ -68,24 +68,36 @@
                     Scan skema
                 </a>
             </li>
-            <li>
-                <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-gear" /></svg>
-                    Pengaturan AI
-                </a>
-            </li>
+            @can('manage-ai-settings')
+                <li>
+                    <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-gear" /></svg>
+                        Pengaturan AI
+                    </a>
+                </li>
+            @endcan
         </ul>
     </nav>
 
     <div class="side-foot">
-        <a class="provider" href="{{ route('settings.ai') }}"
-           title="{{ $provider['base_url'] }}">
-            <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
-            <span class="od-stack" style="gap:1px;min-width:0">
-                <span class="mono small od-truncate">{{ $provider['model'] }}</span>
-                <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+        @can('manage-ai-settings')
+            <a class="provider" href="{{ route('settings.ai') }}"
+               title="{{ $provider['base_url'] }}">
+                <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
+                <span class="od-stack" style="gap:1px;min-width:0">
+                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+                </span>
+            </a>
+        @else
+            <span class="provider" title="{{ $provider['base_url'] }}">
+                <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
+                <span class="od-stack" style="gap:1px;min-width:0">
+                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+                </span>
             </span>
-        </a>
+        @endcan
 
 
         @auth
