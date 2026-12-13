@@ -97,6 +97,11 @@ return [
         'content',
         'node_modules',
         '*/tests',
+        // Project folders the running app never reads.
+        'tests',
+        'docs',
+        'screenshots',
+        'scripts',
         // The PHP binaries the desktop build bundles (see desktop-build.yml).
         'php-bundle',
     ],
