@@ -166,6 +166,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $bundleDir | Out-Null
           Compress-Archive -Path buildroot/bin/php.exe -DestinationPath (Join-Path $bundleDir "php-$env:PHP_BUNDLE_VERSION.zip") -Force
 
+          # pdo_pgsql links against libpq.dll (static-php-cli uses EDB's import library),
+          # so ship it and the DLLs it needs. NativePHP's zip can only hold php.exe, so
+          # they go in dlls/ and a later step adds them next to php.exe in the app.
+          $libpq = Get-ChildItem -Path source -Recurse -Filter libpq.dll | Select-Object -First 1
+          if (-not $libpq) { throw 'libpq.dll not found in the static-php-cli sources' }
+          # libpq.dll and OpenSSL need VCRUNTIME140.dll, which a PC only has if something
+          # installed the Visual C++ redistributable; ship it from Visual Studio's redist folder.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $crt) { throw 'Visual C++ CRT redist folder not found' }
+          python "$env:GITHUB_WORKSPACE/scripts/desktop/collect-dlls.py" buildroot/bin/php.exe (Join-Path $bundleDir 'dlls') $libpq.DirectoryName $crt.FullName
+
       - name: Check the bundled PHP has the database drivers
         shell: bash
         run: |
@@ -173,16 +185,20 @@ jobs:
           check_dir="$RUNNER_TEMP/php-check"
           mkdir -p "$check_dir"
           zip_file="php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}/php-$PHP_BUNDLE_VERSION.zip"
+          php_bin="$check_dir/php"
           if [[ "${{ matrix.os }}" == "win" ]]; then
             7z x -y "$zip_file" -o"$check_dir"
+            find "php-bundle/bin/win/${{ matrix.arch }}/dlls" -name '*.dll' -exec cp {} "$check_dir"/ \;
+            php_bin="$check_dir/php.exe"
+            # Only Windows' own DLLs, like a user's machine: the runner has PostgreSQL
+            # on PATH, which once hid a missing libpq.dll.
+            php_path="/c/Windows/System32:/c/Windows"
           else
             unzip -o "$zip_file" -d "$check_dir"
           fi
-          php_bin="$check_dir/php"
-          [[ "${{ matrix.os }}" == "win" ]] && php_bin="$check_dir/php.exe"
-          "$php_bin" -v
+          PATH="${php_path:-$PATH}" "$php_bin" -v
           # tr: php.exe prints Windows line endings.
-          modules=$("$php_bin" -m | tr -d '\r')
+          modules=$(PATH="${php_path:-$PATH}" "$php_bin" -m | tr -d '\r')
           for ext in pdo_sqlite pdo_mysql pdo_pgsql intl mbstring openssl curl; do
             grep -qix "$ext" <<<"$modules" || { echo "Missing extension: $ext"; exit 1; }
           done
@@ -228,8 +244,37 @@ jobs:
       - name: Install Electron project
         run: php artisan native:install --force --no-interaction
 
+      # NativePHP's PHP zip holds only php.exe, so add the DLLs it needs (see the
+      # Windows PHP build) to the app next to it: Windows looks there first.
+      - name: Ship the PHP DLLs next to php.exe (Windows)
+        if: matrix.os == 'win'
+        shell: bash
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const file = 'nativephp/electron/electron-builder.mjs';
+          const marker = 'extraResources: [';
+          const source = fs.readFileSync(file, 'utf8');
+          if (source.split(marker).length !== 2) {
+            throw new Error(`${file}: expected one "${marker}"; NativePHP changed its config`);
+          }
+          const dlls = JSON.stringify(`${process.env.GITHUB_WORKSPACE}/php-bundle/bin/win/${{ matrix.arch }}/dlls`);
+          fs.writeFileSync(file, source.replace(marker, `${marker}\n        { from: ${dlls}, to: 'build/php', filter: ['*.dll'] },`));
+          EOF
+
       - name: Build installer
         run: php artisan native:build ${{ matrix.os }} ${{ matrix.arch }} --no-interaction
+
+      # The app runs this same php.exe on launch; without its DLLs it exits 0xC0000135
+      # and the window never opens.
+      - name: Check the packaged PHP starts (Windows)
+        if: matrix.os == 'win'
+        shell: bash
+        run: |
+          set -euo pipefail
+          resources="nativephp/electron/dist/win-unpacked/resources/build"
+          cd "$resources/app"
+          PATH="/c/Windows/System32:/c/Windows" ../php/php.exe artisan --version
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
