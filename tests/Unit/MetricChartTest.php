@@ -53,4 +53,30 @@ class MetricChartTest extends TestCase
         // Point 1: 600,0
         $this->assertSame('0,140 600,0', $chart->points());
     }
+
+    public function test_area_closes_the_line_along_the_bottom_edge(): void
+    {
+        $chart = new MetricChart(collect([0.0, 100.0]));
+
+        $this->assertSame('0,140 0,140 600,0 600,140', $chart->area());
+    }
+
+    public function test_area_is_empty_with_fewer_than_two_samples(): void
+    {
+        $this->assertSame('', (new MetricChart(collect([42.0])))->area());
+        $this->assertSame('', (new MetricChart(collect()))->area());
+    }
+
+    public function test_last_marks_the_newest_sample_at_the_right_edge(): void
+    {
+        $chart = new MetricChart(collect([0.0, 50.0, 100.0]));
+
+        $this->assertEquals([600.0, 0.0], $chart->last());
+    }
+
+    public function test_last_puts_a_single_sample_at_the_left_edge(): void
+    {
+        $this->assertEquals([0.0, 0.0], (new MetricChart(collect([42.0])))->last());
+        $this->assertNull((new MetricChart(collect()))->last());
+    }
 }

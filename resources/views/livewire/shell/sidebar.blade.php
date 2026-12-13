@@ -1,20 +1,26 @@
 <aside class="side" id="side" aria-label="Navigasi utama">
     <a class="brand od-row" href="{{ route('dashboard') }}">
         <span class="brand-mark"><svg class="od-icon"><use href="#i-db" /></svg></span>
-        <span>Agentic DB Monitor</span>
+        <span class="od-stack" style="gap:0;min-width:0">
+            <span class="od-truncate">Agentic DB Monitor</span>
+            <span class="brand-sub">Database copilot</span>
+        </span>
     </a>
 
-    <div class="side-section">
-        <label class="label" for="proj">Project aktif</label>
+    <div class="side-project">
+        <label class="side-eyebrow" for="proj">Project aktif</label>
 
-        <select id="proj" class="input" wire:model.live="projectId">
-            <option value="">Pilih project</option>
-            @foreach ($projects as $project)
-                <option value="{{ $project->id }}">{{ $project->name }}</option>
-            @endforeach
-        </select>
+        <div class="side-select">
+            <svg class="od-icon" aria-hidden="true"><use href="#i-db" /></svg>
+            <select id="proj" class="input" wire:model.live="projectId">
+                <option value="">Pilih project</option>
+                @foreach ($projects as $project)
+                    <option value="{{ $project->id }}">{{ $project->name }}</option>
+                @endforeach
+            </select>
+        </div>
 
-        <div class="od-row" style="gap:14px">
+        <div class="od-row" style="gap:4px">
             <flux:modal.trigger name="create-project-modal">
                 <button type="button" class="side-link">
                     <svg class="od-icon"><use href="#i-plus" /></svg>
@@ -31,48 +37,63 @@
         </div>
     </div>
 
-    <nav aria-label="Halaman">
-        <ul class="nav">
-            <li>
-                <a href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-grid" /></svg>
-                    Dashboard
-                </a>
-            </li>
-            <li>
-                <a href="{{ route('chat') }}" @if(request()->routeIs('chat', 'chat.history*')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-chat" /></svg>
-                    Chat diagnostik
-                </a>
-            </li>
-            <li>
-                <a href="{{ route('approvals') }}" @if(request()->routeIs('approvals')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-shield" /></svg>
-                    Persetujuan
-                    @if ($pendingCount > 0)
-                        <span class="count">{{ $pendingCount }}</span>
-                    @endif
-                </a>
-            </li>
-            <li>
-                <a href="{{ route('thresholds') }}" @if(request()->routeIs('thresholds')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-gauge" /></svg>
-                    Threshold
-                </a>
-            </li>
-            <li>
-                <a href="{{ route('scan') }}" @if(request()->routeIs('scan')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-eye" /></svg>
-                    Scan skema
-                </a>
-            </li>
-            <li>
-                <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-gear" /></svg>
-                    Pengaturan AI
-                </a>
-            </li>
-        </ul>
+    <nav aria-label="Halaman" class="od-stack" style="gap:16px">
+        <div class="od-stack" style="gap:4px">
+            <p class="side-eyebrow">Pantau</p>
+            <ul class="nav">
+                <li>
+                    <a href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-grid" /></svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('scan') }}" @if(request()->routeIs('scan')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-eye" /></svg>
+                        Scan skema
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="od-stack" style="gap:4px">
+            <p class="side-eyebrow">Agen</p>
+            <ul class="nav">
+                <li>
+                    <a href="{{ route('chat') }}" @if(request()->routeIs('chat', 'chat.history*')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-chat" /></svg>
+                        Chat diagnostik
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('approvals') }}" @if(request()->routeIs('approvals')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-shield" /></svg>
+                        Persetujuan
+                        @if ($pendingCount > 0)
+                            <span class="count">{{ $pendingCount }}</span>
+                        @endif
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="od-stack" style="gap:4px">
+            <p class="side-eyebrow">Konfigurasi</p>
+            <ul class="nav">
+                <li>
+                    <a href="{{ route('thresholds') }}" @if(request()->routeIs('thresholds')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-gauge" /></svg>
+                        Threshold
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-gear" /></svg>
+                        Pengaturan AI
+                    </a>
+                </li>
+            </ul>
+        </div>
     </nav>
 
     <div class="side-foot">
@@ -85,11 +106,11 @@
             </span>
         </a>
 
-
         @auth
-            <div class="od-row" style="gap:10px" aria-label="Masuk sebagai {{ auth()->user()->name }}">
-                <span class="od-stack" style="gap:1px;min-width:0;flex:1 1 auto">
-                    <span class="small od-truncate" style="font-weight:500">{{ auth()->user()->name }}</span>
+            <div class="side-user" aria-label="Masuk sebagai {{ auth()->user()->name }}">
+                <span class="avatar" aria-hidden="true">{{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->take(2)->map(fn ($part) => mb_substr($part, 0, 1))->implode('') }}</span>
+                <span class="od-stack" style="gap:0;min-width:0;flex:1 1 auto">
+                    <span class="small od-truncate" style="font-weight:600">{{ auth()->user()->name }}</span>
                     <span class="muted small od-truncate">{{ auth()->user()->email }}</span>
                 </span>
 
@@ -102,7 +123,7 @@
             </div>
         @endauth
 
-        <div class="od-row" style="gap:14px">
+        <div class="od-row" style="gap:4px">
             <button type="button" class="side-link" data-theme-toggle>
                 <svg class="od-icon"><use href="#i-moon" /></svg>
                 Tema

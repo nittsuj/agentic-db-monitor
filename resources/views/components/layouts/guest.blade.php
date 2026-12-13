@@ -19,8 +19,15 @@
             </div>
 
             <div class="guest-pitch">
+                <span class="guest-chip"><span class="dot"></span> MySQL &amp; PostgreSQL</span>
                 <p class="guest-line">Database kamu sehat?</p>
                 <p class="guest-text">Pantau metrik, scan skema, dan tanya agen AI kenapa query melambat. Setiap perubahan menunggu persetujuanmu.</p>
+
+                <ul class="guest-points">
+                    <li><svg class="od-icon"><use href="#i-gauge" /></svg> Metrik live dengan threshold per project</li>
+                    <li><svg class="od-icon"><use href="#i-chat" /></svg> Agen diagnostik yang hanya membaca</li>
+                    <li><svg class="od-icon"><use href="#i-shield" /></svg> Setiap perintah tulis butuh persetujuanmu</li>
+                </ul>
             </div>
 
             <svg class="guest-pulse" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">

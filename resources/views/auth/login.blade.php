@@ -1,5 +1,8 @@
 <x-layouts.guest title="Masuk">
-    <h2>Masuk</h2>
+    <div class="od-stack" style="gap:4px">
+        <h2>Masuk</h2>
+        <p class="muted small" style="margin:0">Lanjutkan memantau database kamu.</p>
+    </div>
 
     @if (session('status'))
         <p class="muted small" role="status">{{ session('status') }}</p>

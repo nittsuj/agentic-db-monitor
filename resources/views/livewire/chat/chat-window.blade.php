@@ -69,13 +69,17 @@
         </div>
     @endif
 
-    <div class="od-stack" style="gap:10px;overflow-y:auto;flex:1 1 auto;padding:18px" aria-live="polite">
+    <div class="chat-log od-stack" aria-live="polite">
         @forelse ($messages as $message)
-            <div class="od-row" style="justify-content:{{ $message['role'] === 'user' ? 'flex-end' : 'flex-start' }}">
-                <div class="od-stack"
-                     style="gap:4px;max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:{{ $message['role'] === 'user' ? 'var(--adbm-accent-soft)' : 'var(--adbm-panel-2)' }};color:var(--adbm-text)">
+            <div class="msg msg-{{ $message['role'] }}">
+                @if ($message['role'] !== 'user')
+                    <span class="msg-avatar" aria-hidden="true">
+                        <svg class="od-icon"><use href="#i-{{ $message['role'] === 'tool' ? 'tool' : 'spark' }}" /></svg>
+                    </span>
+                @endif
+                <div class="bubble od-stack">
                     @if ($message['role'] === 'tool')
-                        <span class="label" style="color:var(--adbm-accent)">Hasil tool</span>
+                        <span class="bubble-label">Hasil tool</span>
                     @endif
                     @if ($message['role'] === 'assistant')
                         {{-- Model output is Markdown. Raw HTML in it is escaped and unsafe
@@ -88,7 +92,7 @@
                             </span>
                         @endif
                     @else
-                        <span style="font-size:14px;line-height:1.55;white-space:pre-wrap">{{ $message['content'] }}</span>
+                        <span class="bubble-text {{ $message['role'] === 'tool' ? 'mono' : '' }}">{{ $message['content'] }}</span>
                     @endif
                 </div>
             </div>
@@ -105,21 +109,21 @@
              nowhere to land and the reply only appears when the request ends. --}}
         <div wire:loading.flex wire:target="send" class="od-stack" style="gap:8px">
             {{-- The user's own message, echoed while the server works on the reply. --}}
-            <div class="od-row" style="justify-content:flex-end" x-show="pending !== ''">
-                <div style="max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:var(--adbm-accent-soft);color:var(--adbm-text)">
-                    <span x-text="pending" style="font-size:14px;line-height:1.55;white-space:pre-wrap"></span>
+            <div class="msg msg-user" x-show="pending !== ''">
+                <div class="bubble">
+                    <span class="bubble-text" x-text="pending"></span>
                 </div>
             </div>
 
-            <div class="od-row" style="justify-content:flex-start">
-                <div class="od-stack"
-                     style="gap:4px;max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:var(--adbm-panel-2);color:var(--adbm-text)">
+            <div class="msg msg-assistant">
+                <span class="msg-avatar" aria-hidden="true"><svg class="od-icon"><use href="#i-spark" /></svg></span>
+                <div class="bubble od-stack">
                     <div class="md" wire:stream="assistantContent">{!! \App\Livewire\Chat\ChatWindow::renderMarkdown($assistantContent) !!}</div>
                 </div>
             </div>
 
-            <div class="od-row" style="justify-content:flex-start">
-                <span class="badge info" role="status">Memeriksa database…</span>
+            <div class="od-row" style="padding-left:40px">
+                <span class="badge info typing" role="status"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>Memeriksa database…</span>
             </div>
         </div>
 
@@ -131,7 +135,7 @@
         @endif
     </div>
 
-    <form wire:submit="send" x-on:submit="pending = ($wire.input || '').trim(); $nextTick(() => { $el.querySelector('input').value = '' })" class="od-row" style="gap:10px;border-top:1px solid var(--adbm-border);padding:12px 14px">
+    <form wire:submit="send" x-on:submit="pending = ($wire.input || '').trim(); $nextTick(() => { $el.querySelector('input').value = '' })" class="composer od-row">
         <input type="text" wire:model="input"
                class="input"
                placeholder="Tanya tentang database…"
@@ -148,7 +152,7 @@
     </form>
 
     @if (count($this->aiOptions) > 0)
-        <div class="od-row" style="gap:8px;padding:0 14px 12px;margin-top:-4px">
+        <div class="composer-meta od-row">
             <label class="label" for="chat-ai-model" style="flex:none">Model AI</label>
             <select id="chat-ai-model" class="input" style="max-width:340px;padding-top:4px;padding-bottom:4px;font-size:13px"
                     wire:model.live="aiSettingId"

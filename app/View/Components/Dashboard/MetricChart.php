@@ -44,6 +44,34 @@ class MetricChart extends Component
             ->implode(' ');
     }
 
+    /**
+     * The line's points closed along the bottom edge, for the shaded area under it.
+     */
+    public function area(): string
+    {
+        if ($this->values->count() < 2) {
+            return '';
+        }
+
+        return '0,'.self::HEIGHT.' '.$this->points().' '.self::WIDTH.','.self::HEIGHT;
+    }
+
+    /**
+     * Coordinates of the newest sample, marked with a dot at the line's end.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    public function last(): ?array
+    {
+        if ($this->values->isEmpty()) {
+            return null;
+        }
+
+        $x = $this->values->count() === 1 ? 0.0 : (float) self::WIDTH;
+
+        return [$x, $this->y((float) $this->values->last())];
+    }
+
     public function render(): View
     {
         return view('components.dashboard.metric-chart');
