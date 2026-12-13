@@ -1,0 +1,134 @@
+name: Desktop dependencies
+
+# Tests the setup scripts in scripts/desktop on every OS the desktop app ships
+# for, without owning those machines: GitHub's hosted Windows and macOS
+# runners, and fresh Linux distributions in containers. Each job checks,
+# installs what is missing, prepares the project, then checks again: the last
+# check must pass.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/desktop/**'
+      - '.github/workflows/desktop-deps.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/desktop/**'
+      - '.github/workflows/desktop-deps.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint the scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck
+        run: shellcheck -x -S warning scripts/desktop/*.sh
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path scripts/desktop/setup-windows.ps1 -Severity Error
+          $issues | Format-Table -AutoSize
+          if ($issues) { exit 1 }
+
+  linux:
+    # A container starts with almost nothing installed: the closest thing to a
+    # brand-new Linux laptop.
+    name: Linux, fresh ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - debian:12
+          - debian:13
+          - fedora:latest
+          - archlinux:latest
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      COMPOSER_ALLOW_SUPERUSER: 1
+    steps:
+      - name: Install bash and tar for the checkout
+        shell: sh
+        run: |
+          if command -v apt-get >/dev/null; then apt-get update && apt-get install -y --no-install-recommends bash tar ca-certificates
+          elif command -v dnf >/dev/null; then dnf install -y bash tar
+          elif command -v pacman >/dev/null; then pacman -Sy --noconfirm bash tar
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Check the fresh image
+        shell: bash
+        run: bash scripts/desktop/setup-linux.sh --check || echo "Tools are missing, as expected on a fresh image."
+
+      - name: Install the tools and prepare the project
+        shell: bash
+        run: bash scripts/desktop/setup-linux.sh
+
+      - name: Check again
+        shell: bash
+        run: |
+          # php.new installs into the home folder; a new step does not read ~/.bashrc.
+          export PATH="$HOME/.config/herd-lite/bin:$PATH"
+          bash scripts/desktop/setup-linux.sh --check
+
+  macos:
+    name: macOS, ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: Apple Silicon
+          - runner: macos-15-intel
+            arch: Intel
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the runner
+        run: bash scripts/desktop/setup-macos.sh --check || echo "Some tools are missing or too old."
+
+      - name: Install the tools and prepare the project
+        run: bash scripts/desktop/setup-macos.sh
+
+      - name: Check again
+        run: bash scripts/desktop/setup-macos.sh --check
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the runner
+        shell: pwsh
+        run: |
+          ./scripts/desktop/setup-windows.ps1 -Check
+          exit 0
+
+      - name: Install the tools and prepare the project
+        shell: pwsh
+        run: ./scripts/desktop/setup-windows.ps1
+
+      - name: Check again
+        shell: pwsh
+        run: |
+          # Tools installed for the user land in the registry PATH, which a new step does not reread.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          ./scripts/desktop/setup-windows.ps1 -Check

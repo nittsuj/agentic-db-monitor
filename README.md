@@ -116,20 +116,76 @@ php artisan queue:work
 
 The app also ships as a desktop app built with [NativePHP](https://nativephp.com). It uses SQLite and starts its own queue worker, so it needs no web server, database server, or `queue:work` terminal.
 
+### Dependencies per operating system
+
+| | Windows 10/11 | macOS 12+ | Linux (x64) |
+|---|---|---|---|
+| PHP 8.3+ and Composer | [php.new](https://php.new), Herd or windows.php.net | Homebrew `php`, `composer` | distribution packages, or php.new when the distribution's PHP is older than 8.3 |
+| PHP extensions | `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`, `curl`, `zip`, `fileinfo`, `tokenizer`, `dom`, `xml`; `pdo_mysql` / `pdo_pgsql` to monitor MySQL / PostgreSQL | same | same |
+| Node.js 22+ and npm | winget `OpenJS.NodeJS.LTS` (Chocolatey `nodejs-lts` where winget is missing) | Homebrew `node@22` | distribution, or NodeSource 22.x |
+| Git | winget `Git.Git` (or Chocolatey `git`) | Xcode Command Line Tools | `git` |
+| OpenSSH client (SSH tunnels only) | Windows feature `OpenSSH.Client` | built in | `openssh-client` / `openssh-clients` / `openssh` |
+| Build tools | none extra | Xcode Command Line Tools (for the `.dmg`) | `fakeroot`, `dpkg`, `rpm` |
+| Runtime libraries | none extra | none extra | GTK 3, NSS, ALSA, GBM, libnotify, XScrnSaver, libsecret, and `libfuse2` to start the AppImage |
+| Installer produced | `.exe` (NSIS) | `.dmg` | `.AppImage` and `.deb` |
+
+One script per system checks all of this, installs only what is missing, and then prepares the project (`composer install`, `npm ci`, `.env`, app key, SQLite database, migrations, frontend build, `native:install`). Run it with `--check` / `-Check` first to see what it would install.
+
+```bash
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts\desktop\setup-windows.ps1 -Check
+powershell -ExecutionPolicy Bypass -File scripts\desktop\setup-windows.ps1
+
+# macOS
+bash scripts/desktop/setup-macos.sh --check
+bash scripts/desktop/setup-macos.sh
+
+# Linux (apt, dnf or pacman)
+bash scripts/desktop/setup-linux.sh --check
+bash scripts/desktop/setup-linux.sh
+```
+
+Add `-SkipProject` / `--skip-project` to install the tools only. Installing the Windows OpenSSH client needs an administrator shell; the script prints the command when it is not run as one.
+
+### Testing the setup scripts without every machine
+
+The **Desktop dependencies** workflow (`.github/workflows/desktop-deps.yml`) runs each script on machines you do not need to own. It runs on pull requests that touch `scripts/desktop/`, and from the Actions tab.
+
+| Job | Where it runs | What it proves |
+|---|---|---|
+| Lint | Ubuntu runner | ShellCheck on the bash scripts, PSScriptAnalyzer on the PowerShell script |
+| Linux | fresh `ubuntu:22.04`, `ubuntu:24.04`, `debian:12`, `debian:13`, `fedora:latest` and `archlinux:latest` containers | install from almost nothing on apt, dnf and pacman, including the php.new and NodeSource fallbacks for older releases |
+| macOS | `macos-15` (Apple silicon) and `macos-15-intel` runners | the Homebrew path on both architectures |
+| Windows | `windows-latest` runner | the PowerShell path, the Chocolatey fallback (runners have no winget) and enabling PHP extensions in `php.ini` |
+
+Each job checks, installs, prepares the project, and checks again; the last check must pass. The macOS and Windows runners come with PHP, Node.js and Git preinstalled, so those jobs mostly test what the script adds on top. The Linux containers are the close match for a brand-new machine.
+
+To try a script by hand without the machine:
+
+- **Linux:** run it in a container, for example `docker run --rm -it -v "$PWD:/app" -w /app ubuntu:24.04 bash scripts/desktop/setup-linux.sh`, or in WSL on Windows.
+- **Windows:** a VirtualBox or Hyper-V VM with Microsoft's free Windows evaluation image, or Windows Sandbox on Windows Pro and Enterprise.
+- **macOS:** only on Apple hardware (Apple's licence does not allow macOS VMs on other machines), so use the workflow's macOS runners.
+
+### Run and build
+
 Run it during development:
 
 ```bash
 composer native:dev
 ```
 
-Build an installer (do the Local setup steps first, and set `APP_NAME` in `.env`, since it becomes the app's name):
+Build an installer (set `APP_NAME` in `.env` first, since it becomes the app's name). Each system builds its own installer: a `.dmg` can only be made on a Mac.
 
 ```bash
-npm run build
-php artisan native:build linux x64   # or: win, mac
+composer native:build:win         # Windows x64 .exe
+composer native:build:mac         # macOS Apple silicon .dmg
+composer native:build:mac-intel   # macOS Intel .dmg
+composer native:build:linux       # Linux x64 .AppImage and .deb
 ```
 
-The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+These run `npm run build` and then `php artisan native:build <os> <arch>`. The installer is written to `nativephp/electron/dist/`. Pass the architecture explicitly when calling `native:build` yourself: without it, the x64 and arm64 AppImages are written to the same file name and the second overwrites the first.
+
+To build all four installers without owning all three systems, run the **Desktop build** workflow (`.github/workflows/desktop-build.yml`) from the Actions tab, or push a tag such as `v1.2.0`. It builds on Windows, macOS (Apple silicon and Intel) and Ubuntu runners and attaches each installer to the run. The macOS builds are not signed or notarized; macOS asks users to confirm with right-click > Open the first time.
 
 What the desktop app adds:
 
@@ -384,5 +440,7 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_US
 ```
 
 ## Docs
+
+- [ASET-DAN-LISENSI.md](ASET-DAN-LISENSI.md): which UI assets are the team's own work and which third-party components are used under which licence (for the HKI registration).
 
 Design documents are in `docs/`: high-level design, ERD, user stories, naming conventions, and per-flow activity and sequence diagrams. The Livewire chat workspace (component events, flow diagram, screenshots) is described in [LIVEWIRE_CHAT.md](LIVEWIRE_CHAT.md).

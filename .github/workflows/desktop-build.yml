@@ -1,0 +1,108 @@
+# Builds the desktop installers on each operating system's own runner:
+# electron-builder can only make a .dmg on macOS, and the PHP binary that
+# NativePHP bundles must match the target OS and architecture.
+#
+# Runs by hand (Actions > Desktop build > Run workflow) and on version tags (v1.2.3).
+# The installers are attached to the run as artifacts. The macOS builds are not
+# signed or notarized: set the NATIVEPHP_APPLE_* secrets for that.
+name: Desktop build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            runner: windows-latest
+            os: win
+            arch: x64
+          - label: macOS Apple silicon
+            runner: macos-latest
+            os: mac
+            arch: arm64
+          - label: macOS Intel
+            runner: macos-15-intel
+            os: mac
+            arch: x64
+          - label: Linux x64
+            runner: ubuntu-22.04
+            os: linux
+            arch: x64
+
+    env:
+      # No signing identity on the runners: skip the search instead of failing.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, pdo_mysql, pdo_pgsql, mbstring, openssl, curl, zip, fileinfo, intl
+          tools: composer:v2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Linux packaging tools
+        if: matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg rpm libfuse2
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        shell: bash
+        run: |
+          cp .env.example .env
+          # APP_NAME becomes the installer's name.
+          sed -i.bak 's/^APP_NAME=.*/APP_NAME="Agentic DB Monitor"/' .env && rm .env.bak
+          echo "APP_ENV=production" >> .env
+          echo "APP_DEBUG=false" >> .env
+          echo "DEBUGBAR_ENABLED=false" >> .env
+          # A tag like v1.2.3 sets the app version; a manual run keeps the config default.
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "NATIVEPHP_APP_VERSION=${GITHUB_REF_NAME#v}" >> .env
+          fi
+          php artisan key:generate --no-interaction
+          touch database/database.sqlite
+
+      - name: Install and build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Electron project
+        run: php artisan native:install --force --no-interaction
+
+      - name: Build installer
+        run: php artisan native:build ${{ matrix.os }} ${{ matrix.arch }} --no-interaction
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentic-db-monitor-${{ matrix.os }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            nativephp/electron/dist/*.exe
+            nativephp/electron/dist/*.dmg
+            nativephp/electron/dist/*.zip
+            nativephp/electron/dist/*.AppImage
+            nativephp/electron/dist/*.deb
