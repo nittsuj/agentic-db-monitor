@@ -25,7 +25,8 @@ jobs:
       matrix:
         include:
           - label: Windows x64
-            runner: windows-latest
+            # static-php-cli needs Visual Studio 2019 or 2022, which windows-latest no longer has.
+            runner: windows-2022
             os: win
             arch: x64
             spc: spc-windows-x64.exe
@@ -51,9 +52,11 @@ jobs:
       # The PHP that goes inside the installer. NativePHP's ready-made binaries
       # have no MySQL or Postgres drivers, so the app could not connect to any
       # target database. We build our own with static-php-cli: the extensions
-      # those binaries have, plus pdo_mysql and pdo_pgsql.
+      # those binaries have, plus pdo_mysql and pdo_pgsql. No sqlite3: the app
+      # uses SQLite through pdo_sqlite, and static-php-cli's sqlite3 self-test
+      # fails on its prebuilt SQLite.
       PHP_BUNDLE_VERSION: '8.4'
-      PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,sqlite3,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
+      PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
 
     steps:
       - uses: actions/checkout@v4
