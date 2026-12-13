@@ -97,6 +97,8 @@ return [
         'content',
         'node_modules',
         '*/tests',
+        // The PHP binaries the desktop build bundles (see desktop-build.yml).
+        'php-bundle',
     ],
 
     /**

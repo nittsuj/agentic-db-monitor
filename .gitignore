@@ -56,3 +56,6 @@ Thumbs.db
 
 # NativePHP: downloaded PHP binaries and desktop build output
 /nativephp
+
+# PHP binaries built for the desktop installers (desktop-build.yml)
+/php-bundle
