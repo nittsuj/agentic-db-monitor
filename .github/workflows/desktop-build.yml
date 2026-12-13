@@ -87,7 +87,18 @@ jobs:
 
       - name: Install macOS build tools for static-php-cli
         if: matrix.os == 'mac' && steps.php-bundle-cache.outputs.cache-hit != 'true'
-        run: brew install automake gzip
+        # Homebrew has no bottles for macOS Intel, so there it builds from source
+        # fetched from ftp.gnu.org, which sometimes times out. Retry with backoff.
+        run: |
+          for pkg in automake gzip; do
+            brew list --versions "$pkg" >/dev/null && continue
+            for attempt in 1 2 3 4; do
+              brew install "$pkg" && break
+              [ "$attempt" = 4 ] && exit 1
+              echo "brew install $pkg failed (attempt $attempt), retrying in $((attempt * 30))s"
+              sleep $((attempt * 30))
+            done
+          done
 
       - name: Build the bundled PHP (Linux, macOS)
         if: matrix.os != 'win' && steps.php-bundle-cache.outputs.cache-hit != 'true'
