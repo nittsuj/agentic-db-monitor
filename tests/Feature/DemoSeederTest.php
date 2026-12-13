@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Threshold;
 use App\Models\User;
 use App\Services\Ai\AiProviderConfig;
+use App\Support\Rbac;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -25,7 +26,9 @@ class DemoSeederTest extends TestCase
     {
         $this->seed(DemoSeeder::class);
 
-        $this->assertSame(1, User::count());
+        $this->assertSame(2, User::count());
+        $this->assertTrue(User::where('email', 'admin@example.com')->sole()->hasRole(Rbac::ADMIN));
+        $this->assertTrue(User::where('email', 'staf@example.com')->sole()->hasRole(Rbac::STAF));
         $this->assertSame(2, Project::count());
         $this->assertSame(384, MetricSample::count());
         $this->assertSame(6, Threshold::count());
@@ -61,7 +64,9 @@ class DemoSeederTest extends TestCase
         $this->seed(DemoSeeder::class);
         $this->seed(DemoSeeder::class);
 
-        $this->assertSame(1, User::count());
+        $this->assertSame(2, User::count());
+        $this->assertTrue(User::where('email', 'admin@example.com')->sole()->hasRole(Rbac::ADMIN));
+        $this->assertTrue(User::where('email', 'staf@example.com')->sole()->hasRole(Rbac::STAF));
         $this->assertSame(2, Project::count());
         $this->assertSame(384, MetricSample::count());
         $this->assertSame(6, Threshold::count());
