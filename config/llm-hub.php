@@ -14,6 +14,20 @@ return [
 
     'rate_limit' => (int) env('LLM_HUB_RATE_LIMIT', 20),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Backup provider
+    |--------------------------------------------------------------------------
+    |
+    | When the active provider can't be reached (connection error, timeout or
+    | 5xx), the chat page and /api/chat-ai retry once on this provider, using
+    | its saved settings from ai_settings. A provider that needs a key is only
+    | used when a key is saved for it. Empty turns the fallback off.
+    |
+    */
+
+    'fallback_provider' => (string) env('LLM_FALLBACK_PROVIDER', 'openai_compatible'),
+
     // Days an ai_chat_logs row is kept before the hourly model:prune deletes it.
     'retention_days' => (int) env('LLM_HUB_RETENTION_DAYS', 30),
 

@@ -8,11 +8,10 @@ use App\Models\AiSetting;
 use App\Services\Ai\AiErrorTranslator;
 use App\Services\Ai\AiProviderConfig;
 use App\Services\Ai\HiddenTagStreamFilter;
+use App\Services\Ai\ProviderFallback;
 use Generator;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
 use Prism\Prism\Exceptions\PrismException;
-use Prism\Prism\Exceptions\PrismProviderOverloadedException;
 use Prism\Prism\Exceptions\PrismRateLimitedException;
 use Prism\Prism\Facades\Prism;
 use Prism\Prism\Streaming\Events\StreamEndEvent;
@@ -27,17 +26,42 @@ use Throwable;
  */
 final class LlmChatService
 {
-    public function __construct(private readonly AiErrorTranslator $translator) {}
+    public function __construct(
+        private readonly AiErrorTranslator $translator,
+        private readonly ProviderFallback $fallback,
+    ) {}
 
+    /**
+     * One answer from the active provider. If that provider is down, the
+     * answer comes from the backup provider instead (see ProviderFallback).
+     */
     public function generate(string $prompt): LlmResult
     {
         $config = $this->providerConfig();
 
         try {
-            $response = $this->request($config, $prompt)->asText();
+            return $this->generateWith($config, $prompt);
         } catch (Throwable $exception) {
-            throw $this->failure($exception, $config);
+            $backup = $this->fallback->for($config, $exception);
+
+            if ($backup === null) {
+                throw $this->failure($exception, $config);
+            }
         }
+
+        try {
+            return $this->generateWith($backup, $prompt);
+        } catch (Throwable $exception) {
+            throw $this->failure($exception, $backup);
+        }
+    }
+
+    /**
+     * @param  array{provider: string, model: string, base_url: string, prism: string, api_key: string}  $config
+     */
+    private function generateWith(array $config, string $prompt): LlmResult
+    {
+        $response = $this->request($config, $prompt)->asText();
 
         $filter = new HiddenTagStreamFilter;
         $text = $filter->push($response->text).$filter->flush();
@@ -47,43 +71,71 @@ final class LlmChatService
 
     /**
      * Yields visible text deltas with <think> blocks removed, then returns the
-     * final LlmResult (read it with Generator::getReturn()).
+     * final LlmResult (read it with Generator::getReturn()). The backup provider
+     * is only tried when the active one failed before sending any text, so a
+     * reply is never stitched together from two models.
      *
      * @return Generator<int, string, mixed, LlmResult>
      */
     public function stream(string $prompt): Generator
     {
         $config = $this->providerConfig();
+        $started = false;
+
+        try {
+            return yield from $this->streamWith($config, $prompt, $started);
+        } catch (Throwable $exception) {
+            $backup = $started ? null : $this->fallback->for($config, $exception);
+
+            if ($backup === null) {
+                throw $this->failure($exception, $config);
+            }
+        }
+
+        try {
+            return yield from $this->streamWith($backup, $prompt, $started);
+        } catch (Throwable $exception) {
+            throw $this->failure($exception, $backup);
+        }
+    }
+
+    /**
+     * Streams from one provider. Exceptions are not translated here; $started
+     * turns true once the first visible text was sent.
+     *
+     * @param  array{provider: string, model: string, base_url: string, prism: string, api_key: string}  $config
+     * @return Generator<int, string, mixed, LlmResult>
+     */
+    private function streamWith(array $config, string $prompt, bool &$started): Generator
+    {
         $filter = new HiddenTagStreamFilter;
         $text = '';
         $usage = null;
 
-        try {
-            foreach ($this->request($config, $prompt)->asStream() as $event) {
-                if ($event instanceof StreamEndEvent) {
-                    $usage = $event->usage;
-                }
-
-                if (! $event instanceof TextDeltaEvent) {
-                    continue;
-                }
-
-                $visible = $filter->push($event->delta);
-
-                if ($visible !== '') {
-                    $text .= $visible;
-
-                    yield $visible;
-                }
+        foreach ($this->request($config, $prompt)->asStream() as $event) {
+            if ($event instanceof StreamEndEvent) {
+                $usage = $event->usage;
             }
-        } catch (Throwable $exception) {
-            throw $this->failure($exception, $config);
+
+            if (! $event instanceof TextDeltaEvent) {
+                continue;
+            }
+
+            $visible = $filter->push($event->delta);
+
+            if ($visible !== '') {
+                $text .= $visible;
+                $started = true;
+
+                yield $visible;
+            }
         }
 
         $rest = $filter->flush();
 
         if ($rest !== '') {
             $text .= $rest;
+            $started = true;
 
             yield $rest;
         }
@@ -140,10 +192,7 @@ final class LlmChatService
 
         $status = match (true) {
             $exception instanceof PrismRateLimitedException, $providerStatus === 429 => 429,
-            $exception instanceof PrismProviderOverloadedException,
-            $exception instanceof ConnectionException,
-            $providerStatus !== null && $providerStatus >= 500,
-            str_contains(strtolower($exception->getMessage()), 'timed out') => 503,
+            ProviderFallback::isUnreachable($exception) => 503,
             // Bad key, refused model, unknown endpoint: the upstream is the problem.
             default => 502,
         };
