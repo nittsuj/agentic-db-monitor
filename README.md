@@ -367,6 +367,53 @@ Then:
 
 Stop it with Ctrl+C. Everything these steps create is ignored by git (`vendor/`, `node_modules/`, `public/build/`, `database/debugbar.sqlite`, files under `storage/`) and stays owned by your user.
 
+## Roles and permissions
+
+Access control uses [`spatie/laravel-permission`](https://spatie.be/docs/laravel-permission) with two roles: `admin` and `staf`. Only `admin` holds the 7 write/management permissions below; `staf` has read and diagnostic access.
+
+| Permission | admin | staf | Checked in |
+|---|---|---|---|
+| `approve-actions` | ✅ | ❌ | `ApprovalQueue::approve()`, `deny()` |
+| `manage-projects` | ✅ | ❌ | `ProjectManager::edit()`, `save()`, `testConnection()`; `CreateProjectModal::save()` |
+| `delete-projects` | ✅ | ❌ | `ProjectManager::delete()` |
+| `manage-thresholds` | ✅ | ❌ | `ThresholdManager::save()`, `edit()`, `delete()`, `toggle()` |
+| `manage-ai-settings` | ✅ | ❌ | Route `/settings/ai` and `AiSettingsForm::save()`, `testConnection()` |
+| `reset-demo-data` | ✅ | ❌ | `Sidebar::resetDemoData()` |
+| `manage-users` | ✅ | ❌ | Route `/admin/users` and `UserRoles::setRole()` |
+
+`staf` keeps access to the dashboard, diagnostic chat (including asking the assistant to propose SQL), chat history, scans, switching the active project, and read-only views of the approvals queue and threshold rules.
+
+### Role assignment
+
+- **Self-registration**: the first user who registers gets the `admin` role automatically; every subsequent registration gets `staf`.
+- **Changing roles**: admins can promote or demote users on the **Pengguna** page (`/admin/users`). The app prevents an admin from demoting themselves or removing the last remaining admin.
+
+### Demo accounts and one-click login
+
+`php artisan migrate:fresh --seed` seeds two demo accounts (both use the password `password`):
+
+- `admin@example.com` (`admin`)
+- `staf@example.com` (`staf`)
+
+For demos or local testing, you can enable one-click demo login buttons on `/login` by setting `DEMO_LOGIN=true` in `.env` and clearing the config cache:
+
+```bash
+DEMO_LOGIN=true
+php artisan config:clear
+```
+
+> **Warning:** Keep `DEMO_LOGIN=false` (the default) on any real or internet-facing deployment. One-click demo login bypasses passwords and is strictly for local demos.
+
+### Demo workflow (staf proposes, admin approves)
+
+1. Log in as `staf@example.com` and ask the diagnostic chat assistant to delete old rows or run a mutating SQL query.
+2. The proposed SQL lands in **Persetujuan**, where `staf` sees it as read-only (*Menunggu persetujuan admin*) and cannot execute or reject it.
+3. Log in as `admin@example.com`, open **Persetujuan**, and approve or reject the queued SQL action.
+
+<!-- Sidebar screenshots (capture locally as admin and staf): -->
+<!-- ![Sidebar as admin](screenshots/sidebar-admin.png) -->
+<!-- ![Sidebar as staf](screenshots/sidebar-staf.png) -->
+
 ## Measuring the assistant's correctness
 
 `assistant:eval` asks the chat assistant 9 questions about one of your projects and checks each answer against the database itself. It uses the same system prompt, step limit and database tools as `/chat`; only `get_metric_summary` is left out, since the questions are about the database and not about recorded telemetry. Nothing is saved: `propose_mutation` is replaced by a stand-in that neither stores nor runs anything.
