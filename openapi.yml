@@ -1,0 +1,516 @@
+openapi: 3.0.3
+info:
+  title: Agentic DB Monitor API
+  version: 1.0.0
+  description: >
+    REST API for authentication, AI chat (JSON and Server-Sent Events), and
+    allow-listed diagnostic tool execution. Authenticated endpoints use Laravel
+    Sanctum personal access tokens issued with `chat:ai` and `tools:run`
+    abilities.
+
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local Laravel development server
+
+tags:
+  - name: Authentication
+    description: Issue and revoke Laravel Sanctum personal access tokens
+  - name: Chat AI
+    description: Send prompts to the configured LLM provider (JSON and SSE)
+  - name: Tools
+    description: Inspect and execute allow-listed system diagnostic tools
+
+paths:
+  /api/login:
+    post:
+      tags: [Authentication]
+      summary: Issue a Sanctum personal access token
+      description: >
+        Authenticates a user with email and password and returns a Bearer token
+        with `chat:ai` and `tools:run` abilities. Rate-limited by `api-login`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '201':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '422':
+          description: Validation error or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+  /api/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current access token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+  /api/chat-ai:
+    post:
+      tags: [Chat AI]
+      summary: Generate a single AI response
+      description: >
+        Sends a prompt to the active LLM provider (with configured fallback),
+        records the request in `ai_chat_logs`, and returns the full response.
+        Requires token ability `chat:ai`. Rate-limited by `chat-ai`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatAiRequest'
+      responses:
+        '201':
+          description: AI response generated and logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatAiResponse'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '403':
+          description: Token missing the `chat:ai` ability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '429':
+          description: Rate limit exceeded, by this API or by the AI provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '502':
+          description: The AI provider rejected the request (for example a bad key or an unknown model)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '503':
+          description: The AI provider could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+  /api/chat-ai/stream:
+    post:
+      tags: [Chat AI]
+      summary: Stream an AI response over Server-Sent Events (SSE)
+      description: >
+        Streams `delta` events (`{"text": "..."}`) as chunks arrive, followed by
+        a `done` event containing the same payload as `POST /api/chat-ai`
+        (`ChatAiData`), or an `error` event (`{"message": "..."}`) if the
+        provider fails. Provider failures always arrive as this event, never
+        as an HTTP error status. Requires token ability `chat:ai`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatAiRequest'
+      responses:
+        '200':
+          description: SSE event stream (`delta`, `done`, or `error`)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: |
+                  event: delta
+                  data: {"text":"Hello"}
+
+                  event: done
+                  data: {"session_id":1,"model_used":"qwen3:14b","prompt":"Hello","ai_response":"Hello","timestamp":"2026-12-13 23:00:00"}
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '403':
+          description: Token missing the `chat:ai` ability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+  /api/tools:
+    get:
+      tags: [Tools]
+      summary: List available diagnostic tools
+      description: >
+        Returns the registered tools from `ToolRegistry` along with their
+        descriptions and parameter definitions. Requires token ability
+        `tools:run`. Rate-limited by `tools`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of available tools
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolListResponse'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '403':
+          description: Token missing the `tools:run` ability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+  /api/tools/{tool}:
+    post:
+      tags: [Tools]
+      summary: Execute a diagnostic tool
+      description: >
+        Validates the JSON body against the tool's declared rules in
+        `ToolRegistry`, executes the tool, and records the call in
+        `tool_execution_logs`. Requires token ability `tools:run`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tool
+          in: path
+          required: true
+          description: Tool name matching `[a-z_]+` (e.g. `read_log`)
+          schema:
+            type: string
+            pattern: '^[a-z_]+$'
+            example: read_log
+      requestBody:
+        required: true
+        description: >
+          The arguments of the tool named in the path, as listed by
+          `GET /api/tools`. `read_log` is the only tool today, so this schema
+          shows its arguments.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadLogArguments'
+      responses:
+        '200':
+          description: Tool executed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolExecutionResponse'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '403':
+          description: Token missing the `tools:run` ability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '404':
+          description: Unknown tool name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+        '422':
+          description: Validation error or invalid tool arguments (e.g. missing log file)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorResponse'
+                  - $ref: '#/components/schemas/ToolArgumentErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password, device_name]
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        password:
+          type: string
+          format: password
+          example: password
+        device_name:
+          type: string
+          maxLength: 255
+          example: my-client
+
+    LoginResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: object
+          required: [token, token_type, expires_at]
+          properties:
+            token:
+              type: string
+              example: 1|abcdefghijklmnopqrstuvwxyz0123456789
+            token_type:
+              type: string
+              enum: [Bearer]
+            expires_at:
+              type: string
+              format: date-time
+              nullable: true
+              example: '2026-12-20T13:16:52+00:00'
+
+    LogoutResponse:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        message:
+          type: string
+          example: Token revoked.
+
+    ChatAiRequest:
+      type: object
+      required: [prompt]
+      properties:
+        prompt:
+          type: string
+          maxLength: 1000
+          example: Explain why a missing foreign-key index slows down JOIN queries.
+
+    ChatAiData:
+      type: object
+      required: [session_id, model_used, prompt, ai_response, timestamp]
+      properties:
+        session_id:
+          type: integer
+          example: 42
+        model_used:
+          type: string
+          nullable: true
+          example: qwen3:14b
+        prompt:
+          type: string
+        ai_response:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          nullable: true
+          example: '2026-12-13 23:00:00'
+
+    ChatAiResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          $ref: '#/components/schemas/ChatAiData'
+
+    ToolParameter:
+      type: object
+      required: [type, description, required]
+      properties:
+        type:
+          type: string
+          enum: [string, integer]
+        description:
+          type: string
+        required:
+          type: boolean
+
+    ToolDefinition:
+      type: object
+      required: [name, description, parameters]
+      properties:
+        name:
+          type: string
+          example: read_log
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ToolParameter'
+
+    ToolListResponse:
+      type: object
+      required: [status, data]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolDefinition'
+
+    ReadLogArguments:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          maxLength: 100
+          pattern: '^[A-Za-z0-9_-][A-Za-z0-9._-]*\.log$'
+          description: Log file name only (no folders), ending in `.log`
+          example: laravel.log
+        lines:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+          description: Number of trailing lines to return (1–200)
+          example: 50
+        filter:
+          type: string
+          nullable: true
+          maxLength: 64
+          pattern: '^[A-Za-z0-9 ._:-]+$'
+          description: Optional keyword filter
+          example: ERROR
+
+    ToolExecutionResponse:
+      type: object
+      required: [status, tool, data, log_id]
+      properties:
+        status:
+          type: string
+          enum: [success]
+        tool:
+          type: string
+          example: read_log
+        data:
+          type: object
+          additionalProperties: true
+        log_id:
+          type: string
+          format: uuid
+
+    ToolArgumentErrorResponse:
+      type: object
+      required: [status, message, log_id]
+      properties:
+        status:
+          type: string
+          enum: [error]
+        message:
+          type: string
+        log_id:
+          type: string
+          format: uuid
+
+    ValidationErrorResponse:
+      type: object
+      required: [status, message, errors]
+      properties:
+        status:
+          type: string
+          enum: [error]
+        message:
+          type: string
+          example: The prompt is required.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+    MessageErrorResponse:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+          enum: [error]
+        message:
+          type: string
+          example: Unauthenticated.
