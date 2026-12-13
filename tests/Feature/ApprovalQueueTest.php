@@ -10,6 +10,7 @@ use App\Livewire\Approvals\ApprovalQueue;
 use App\Models\ChatSession;
 use App\Models\PendingAction;
 use App\Models\Project;
+use App\Models\User;
 use App\Services\Database\MutationExecutor;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +20,13 @@ use Tests\TestCase;
 class ApprovalQueueTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->admin()->create());
+    }
 
     public function test_approve_executes_and_logs(): void
     {
