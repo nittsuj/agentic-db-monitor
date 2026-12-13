@@ -12,6 +12,7 @@ use App\Models\ActionLog;
 use App\Models\ChatMessage;
 use App\Models\PendingAction;
 use App\Services\Database\MutationExecutor;
+use App\Support\Rbac;
 use Illuminate\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -30,6 +31,8 @@ class ApprovalQueue extends Component
 
     public function approve(string $id): void
     {
+        $this->authorize(Rbac::APPROVE_ACTIONS);
+
         $action = $this->findPendingAction($id);
 
         $action->update([
@@ -91,6 +94,8 @@ class ApprovalQueue extends Component
 
     public function deny(string $id): void
     {
+        $this->authorize(Rbac::APPROVE_ACTIONS);
+
         $action = $this->findPendingAction($id);
 
         $action->update([

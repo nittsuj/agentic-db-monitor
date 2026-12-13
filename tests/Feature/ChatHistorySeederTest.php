@@ -112,6 +112,7 @@ class ChatHistorySeederTest extends TestCase
 
     public function test_resetting_the_demo_data_does_not_add_history(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
         $this->seed(DatabaseSeeder::class);
         $before = ToolExecutionLog::count();
 

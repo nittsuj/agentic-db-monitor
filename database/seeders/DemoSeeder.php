@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Support\Rbac;
 use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Seeder;
@@ -44,10 +45,18 @@ class DemoSeeder extends Seeder
 
     private function seedUser($now): int
     {
-        return User::firstOrCreate(
+        $admin = User::firstOrCreate(
             ['email' => 'admin@example.com'],
             ['name' => 'Demo Admin', 'password' => Hash::make('password'), 'email_verified_at' => $now]
-        )->id;
+        );
+        $admin->syncRoles([Rbac::ADMIN]);
+
+        User::firstOrCreate(
+            ['email' => 'staf@example.com'],
+            ['name' => 'Demo Staf', 'password' => Hash::make('password'), 'email_verified_at' => $now]
+        )->syncRoles([Rbac::STAF]);
+
+        return $admin->id;
     }
 
     private function seedProject(string $name, string $driver, string $host, int $port, string $database, string $username, $now): string

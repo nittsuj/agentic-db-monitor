@@ -9,6 +9,7 @@ use App\Livewire\Concerns\ShowsToasts;
 use App\Models\AiSetting;
 use App\Services\Ai\AiProviderConfig;
 use App\Services\Ai\ToolSupportVerifier;
+use App\Support\Rbac;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
@@ -114,6 +115,8 @@ class AiSettingsForm extends Component
 
     public function save(): void
     {
+        $this->authorize(Rbac::MANAGE_AI_SETTINGS);
+
         $this->validate();
 
         // One row per provider, so switching providers keeps every saved key.
@@ -143,6 +146,8 @@ class AiSettingsForm extends Component
 
     public function testConnection(): void
     {
+        $this->authorize(Rbac::MANAGE_AI_SETTINGS);
+
         $this->test_result = null;
         $this->test_error = null;
 

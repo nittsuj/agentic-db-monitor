@@ -9,6 +9,7 @@ use App\Enums\PrivilegeLevel;
 use App\Jobs\CollectMetrics;
 use App\Livewire\Projects\CreateProjectModal;
 use App\Models\Project;
+use App\Models\User;
 use App\Services\Database\PermissionChecker;
 use App\Services\Database\PermissionCheckResult;
 use App\Services\Database\Ssh\SshTunnelConfig;
@@ -29,6 +30,8 @@ class CreateProjectModalTest extends TestCase
 
         // Saving dispatches CollectMetrics; keep tests from dialing fake hosts.
         Queue::fake();
+
+        $this->actingAs(User::factory()->admin()->create());
     }
 
     public function test_renders_successfully(): void

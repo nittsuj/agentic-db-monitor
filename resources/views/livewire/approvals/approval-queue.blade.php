@@ -54,15 +54,19 @@
                      data-id="{{ $action->id }}"
                      data-command="{{ $action->command }}"
                      data-project="{{ $action->project?->name ?? 'database target' }}">
-                    <button type="button" class="btn danger" x-on:click="ask('deny', $el.parentElement)">
-                        <svg class="od-icon"><use href="#i-x" /></svg>
-                        Tolak
-                    </button>
+                    @can('approve-actions')
+                        <button type="button" class="btn danger" x-on:click="ask('deny', $el.parentElement)">
+                            <svg class="od-icon"><use href="#i-x" /></svg>
+                            Tolak
+                        </button>
 
-                    <button type="button" class="btn primary" x-on:click="ask('approve', $el.parentElement)">
-                        <svg class="od-icon"><use href="#i-check" /></svg>
-                        Setujui
-                    </button>
+                        <button type="button" class="btn primary" x-on:click="ask('approve', $el.parentElement)">
+                            <svg class="od-icon"><use href="#i-check" /></svg>
+                            Setujui
+                        </button>
+                    @else
+                        <span class="muted small">Menunggu persetujuan admin</span>
+                    @endcan
                 </div>
             </div>
         @empty

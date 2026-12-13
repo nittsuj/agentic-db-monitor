@@ -195,6 +195,7 @@ class ChatHistorySearchTest extends TestCase
             $this->chatSession(project: $project);
         }
         $this->actingAs($this->user);
+        $this->user->can('manage-projects');
 
         $count = function (): int {
             DB::flushQueryLog();

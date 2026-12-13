@@ -15,12 +15,14 @@
         </select>
 
         <div class="od-row" style="gap:14px">
-            <flux:modal.trigger name="create-project-modal">
-                <button type="button" class="side-link">
-                    <svg class="od-icon"><use href="#i-plus" /></svg>
-                    Tambah
-                </button>
-            </flux:modal.trigger>
+            @can('manage-projects')
+                <flux:modal.trigger name="create-project-modal">
+                    <button type="button" class="side-link">
+                        <svg class="od-icon"><use href="#i-plus" /></svg>
+                        Tambah
+                    </button>
+                </flux:modal.trigger>
+            @endcan
 
             <flux:modal.trigger name="project-manager">
                 <button type="button" class="side-link">
@@ -66,24 +68,44 @@
                     Scan skema
                 </a>
             </li>
-            <li>
-                <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
-                    <svg class="od-icon"><use href="#i-gear" /></svg>
-                    Pengaturan AI
-                </a>
-            </li>
+            @can('manage-ai-settings')
+                <li>
+                    <a href="{{ route('settings.ai') }}" @if(request()->routeIs('settings.ai')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-gear" /></svg>
+                        Pengaturan AI
+                    </a>
+                </li>
+            @endcan
+            @role('admin')
+                <li>
+                    <a href="{{ route('admin.users') }}" @if(request()->routeIs('admin.users')) aria-current="page" @endif>
+                        <svg class="od-icon"><use href="#i-shield" /></svg>
+                        Pengguna
+                    </a>
+                </li>
+            @endrole
         </ul>
     </nav>
 
     <div class="side-foot">
-        <a class="provider" href="{{ route('settings.ai') }}"
-           title="{{ $provider['base_url'] }}">
-            <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
-            <span class="od-stack" style="gap:1px;min-width:0">
-                <span class="mono small od-truncate">{{ $provider['model'] }}</span>
-                <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+        @can('manage-ai-settings')
+            <a class="provider" href="{{ route('settings.ai') }}"
+               title="{{ $provider['base_url'] }}">
+                <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
+                <span class="od-stack" style="gap:1px;min-width:0">
+                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+                </span>
+            </a>
+        @else
+            <span class="provider" title="{{ $provider['base_url'] }}">
+                <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
+                <span class="od-stack" style="gap:1px;min-width:0">
+                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
+                </span>
             </span>
-        </a>
+        @endcan
 
 
         @auth
@@ -108,11 +130,13 @@
                 Tema
             </button>
 
-            <button type="button" class="side-link" wire:click="resetDemoData"
-                    wire:confirm="Pulihkan data demo? Data yang kamu buat sendiri tidak akan dihapus.">
-                <svg class="od-icon"><use href="#i-broom" /></svg>
-                Data demo
-            </button>
+            @can('reset-demo-data')
+                <button type="button" class="side-link" wire:click="resetDemoData"
+                        wire:confirm="Pulihkan data demo? Data yang kamu buat sendiri tidak akan dihapus.">
+                    <svg class="od-icon"><use href="#i-broom" /></svg>
+                    Data demo
+                </button>
+            @endcan
         </div>
     </div>
 </aside>

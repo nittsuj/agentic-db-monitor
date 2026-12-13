@@ -13,6 +13,7 @@ use App\Models\MetricSample;
 use App\Models\PendingAction;
 use App\Models\Project;
 use App\Models\Threshold;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -27,6 +28,8 @@ class UiFeedbackTest extends TestCase
 
     public function test_denying_an_action_confirms_it_with_a_toast(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
+
         $project = Project::factory()->create();
         session(['active_project_id' => $project->id]);
 
@@ -45,6 +48,8 @@ class UiFeedbackTest extends TestCase
 
     public function test_saving_and_deleting_a_threshold_confirm_it_with_a_toast(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
+
         $project = Project::factory()->create();
         session(['active_project_id' => $project->id]);
 

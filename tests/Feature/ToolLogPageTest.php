@@ -194,6 +194,7 @@ class ToolLogPageTest extends TestCase
     {
         $agents = $this->agents();
         $this->actingAs($this->user);
+        $this->user->can('manage-projects');
 
         $make = function (int $count) use ($agents): void {
             for ($i = 0; $i < $count; $i++) {

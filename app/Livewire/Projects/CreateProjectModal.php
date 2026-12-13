@@ -11,6 +11,7 @@ use App\Livewire\Forms\ConnectionSshFields;
 use App\Livewire\Forms\ConnectionSslFields;
 use App\Models\Project;
 use App\Services\Database\PermissionChecker;
+use App\Support\Rbac;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -87,6 +88,8 @@ class CreateProjectModal extends Component
 
     public function save(PermissionChecker $checker): void
     {
+        $this->authorize(Rbac::MANAGE_PROJECTS);
+
         $this->validate();
         $dbDriver = DbDriver::from($this->driver);
 

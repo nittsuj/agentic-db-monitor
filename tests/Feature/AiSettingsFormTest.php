@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Settings\AiSettingsForm;
 use App\Models\AiSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -14,6 +15,13 @@ use Tests\TestCase;
 class AiSettingsFormTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->admin()->create());
+    }
 
     public function test_renders_form(): void
     {

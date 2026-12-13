@@ -13,6 +13,7 @@ use App\Models\ChatSession;
 use App\Models\MetricSample;
 use App\Models\Project;
 use App\Models\Threshold;
+use App\Models\User;
 use App\Services\Database\PermissionChecker;
 use App\Services\Database\PermissionCheckResult;
 use App\Services\Database\Ssh\SshTunnelConfig;
@@ -24,6 +25,13 @@ use Tests\TestCase;
 class ProjectManagerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->admin()->create());
+    }
 
     public function test_edits_ssl_settings_and_keeps_other_options(): void
     {

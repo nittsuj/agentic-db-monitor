@@ -143,6 +143,7 @@ class ChatHistoryPageTest extends TestCase
         $short = $this->conversation(messages: 3, logsPerMessage: 1);
         $long = $this->conversation(messages: 30, logsPerMessage: 3);
         $this->actingAs($this->user);
+        $this->user->can('manage-projects');
 
         $count = function (ChatSession $session): int {
             DB::flushQueryLog();

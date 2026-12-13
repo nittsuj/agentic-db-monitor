@@ -8,6 +8,7 @@ use App\Enums\MetricKey;
 use App\Enums\ThresholdOperator;
 use App\Livewire\Concerns\ShowsToasts;
 use App\Models\Threshold;
+use App\Support\Rbac;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Title;
@@ -47,6 +48,8 @@ class ThresholdManager extends Component
 
     public function save(): void
     {
+        $this->authorize(Rbac::MANAGE_THRESHOLDS);
+
         $this->validate();
 
         if ($this->editingId !== null) {
@@ -74,6 +77,8 @@ class ThresholdManager extends Component
 
     public function edit(string $id): void
     {
+        $this->authorize(Rbac::MANAGE_THRESHOLDS);
+
         $threshold = Threshold::where('project_id', $this->activeProjectId)
             ->findOrFail($id);
 
@@ -86,6 +91,8 @@ class ThresholdManager extends Component
 
     public function delete(string $id): void
     {
+        $this->authorize(Rbac::MANAGE_THRESHOLDS);
+
         Threshold::where('project_id', $this->activeProjectId)
             ->findOrFail($id)
             ->delete();
@@ -95,6 +102,8 @@ class ThresholdManager extends Component
 
     public function toggle(string $id): void
     {
+        $this->authorize(Rbac::MANAGE_THRESHOLDS);
+
         $threshold = Threshold::where('project_id', $this->activeProjectId)
             ->findOrFail($id);
         $threshold->update(['enabled' => ! $threshold->enabled]);

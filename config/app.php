@@ -41,6 +41,8 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    'demo_login' => (bool) env('DEMO_LOGIN', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL
