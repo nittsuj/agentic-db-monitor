@@ -23,12 +23,20 @@
             <ul class="nav" style="gap:4px">
                 @forelse ($projects as $project)
                     <li>
-                        <button type="button" class="btn ghost od-fill" style="justify-content:flex-start"
-                            wire:click="edit('{{ $project->id }}')">
-                            <svg class="od-icon"><use href="#i-db" /></svg>
-                            <span class="od-truncate">{{ $project->name }}</span>
-                            <span class="badge">{{ $project->driver->value }}</span>
-                        </button>
+                        @can('manage-projects')
+                            <button type="button" class="btn ghost od-fill" style="justify-content:flex-start"
+                                wire:click="edit('{{ $project->id }}')">
+                                <svg class="od-icon"><use href="#i-db" /></svg>
+                                <span class="od-truncate">{{ $project->name }}</span>
+                                <span class="badge">{{ $project->driver->value }}</span>
+                            </button>
+                        @else
+                            <div class="od-row od-fill" style="gap:8px;padding:6px 10px">
+                                <svg class="od-icon"><use href="#i-db" /></svg>
+                                <span class="od-truncate">{{ $project->name }}</span>
+                                <span class="badge">{{ $project->driver->value }}</span>
+                            </div>
+                        @endcan
                     </li>
                 @empty
                     <li class="muted small">Belum ada project.</li>
@@ -97,18 +105,20 @@
                         </div>
                     </form>
 
-                    <div class="od-row" style="gap:8px;justify-content:flex-end;border-top:1px solid var(--adbm-border);margin-top:14px;padding-top:14px">
-                        @if ($confirmingDelete)
-                            <span class="muted small">Hapus project ini beserta datanya?</span>
-                            <button type="button" class="btn ghost" wire:click="$set('confirmingDelete', false)">Batal</button>
-                            <button type="button" class="btn danger" wire:click="delete">Ya, hapus</button>
-                        @else
-                            <button type="button" class="btn danger" wire:click="$set('confirmingDelete', true)">
-                                <svg class="od-icon"><use href="#i-trash" /></svg>
-                                Hapus project
-                            </button>
-                        @endif
-                    </div>
+                    @can('delete-projects')
+                        <div class="od-row" style="gap:8px;justify-content:flex-end;border-top:1px solid var(--adbm-border);margin-top:14px;padding-top:14px">
+                            @if ($confirmingDelete)
+                                <span class="muted small">Hapus project ini beserta datanya?</span>
+                                <button type="button" class="btn ghost" wire:click="$set('confirmingDelete', false)">Batal</button>
+                                <button type="button" class="btn danger" wire:click="delete">Ya, hapus</button>
+                            @else
+                                <button type="button" class="btn danger" wire:click="$set('confirmingDelete', true)">
+                                    <svg class="od-icon"><use href="#i-trash" /></svg>
+                                    Hapus project
+                                </button>
+                            @endif
+                        </div>
+                    @endcan
                 </div>
             @endif
         </div>

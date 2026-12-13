@@ -10,6 +10,7 @@ use App\Livewire\Forms\ConnectionSshFields;
 use App\Livewire\Forms\ConnectionSslFields;
 use App\Models\Project;
 use App\Services\Database\PermissionChecker;
+use App\Support\Rbac;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -49,6 +50,8 @@ class ProjectManager extends Component
 
     public function edit(string $id): void
     {
+        $this->authorize(Rbac::MANAGE_PROJECTS);
+
         $project = Project::findOrFail($id);
 
         $this->projectId = $project->id;
@@ -96,6 +99,8 @@ class ProjectManager extends Component
 
     public function save(): void
     {
+        $this->authorize(Rbac::MANAGE_PROJECTS);
+
         $this->validate();
         $this->errorMessage = null;
 
@@ -140,6 +145,8 @@ class ProjectManager extends Component
      */
     public function testConnection(PermissionChecker $checker): void
     {
+        $this->authorize(Rbac::MANAGE_PROJECTS);
+
         $this->validate();
         $this->errorMessage = null;
         $this->notice = null;
@@ -171,6 +178,8 @@ class ProjectManager extends Component
 
     public function delete(): void
     {
+        $this->authorize(Rbac::DELETE_PROJECTS);
+
         $project = Project::findOrFail($this->projectId);
         $name = $project->name;
 

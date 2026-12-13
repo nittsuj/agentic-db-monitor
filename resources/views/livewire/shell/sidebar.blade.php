@@ -15,12 +15,14 @@
         </select>
 
         <div class="od-row" style="gap:14px">
-            <flux:modal.trigger name="create-project-modal">
-                <button type="button" class="side-link">
-                    <svg class="od-icon"><use href="#i-plus" /></svg>
-                    Tambah
-                </button>
-            </flux:modal.trigger>
+            @can('manage-projects')
+                <flux:modal.trigger name="create-project-modal">
+                    <button type="button" class="side-link">
+                        <svg class="od-icon"><use href="#i-plus" /></svg>
+                        Tambah
+                    </button>
+                </flux:modal.trigger>
+            @endcan
 
             <flux:modal.trigger name="project-manager">
                 <button type="button" class="side-link">
