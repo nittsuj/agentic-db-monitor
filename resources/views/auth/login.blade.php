@@ -28,6 +28,19 @@
         <button type="submit" class="btn primary">Masuk</button>
     </form>
 
+    @if (config('app.demo_login'))
+        <div class="od-row" style="gap:8px">
+            <form method="POST" action="{{ route('demo-login', 'admin') }}">
+                @csrf
+                <button type="submit" class="btn ghost sm">Masuk sebagai Admin</button>
+            </form>
+            <form method="POST" action="{{ route('demo-login', 'staf') }}">
+                @csrf
+                <button type="submit" class="btn ghost sm">Masuk sebagai Staf</button>
+            </form>
+        </div>
+    @endif
+
     <p class="muted small"><a href="{{ route('password.request') }}">Lupa password?</a></p>
 
     <p class="muted small">Belum punya akun? <a href="{{ route('register') }}">Daftar</a></p>
