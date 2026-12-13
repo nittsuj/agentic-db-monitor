@@ -91,7 +91,7 @@ Notes:
 
 Requirements:
 
-- PHP 8.4 or newer (the locked dependencies need it; `composer.json` alone says ^8.3)
+- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6; `composer.json` alone says ^8.3)
 - Composer
 - Node.js + npm
 - SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
@@ -120,7 +120,7 @@ The app also ships as a desktop app built with [NativePHP](https://nativephp.com
 
 | | Windows 10/11 | macOS 12+ | Linux (x64) |
 |---|---|---|---|
-| PHP 8.3+ and Composer | [php.new](https://php.new), Herd or windows.php.net | Homebrew `php`, `composer` | distribution packages, or php.new when the distribution's PHP is older than 8.3 |
+| PHP 8.4.1 to 8.5 and Composer | [php.new](https://php.new), Herd or windows.php.net | Homebrew `php@8.4`, `composer` | distribution packages, or php.new when the distribution's PHP is outside 8.4.1 to 8.5 |
 | PHP extensions | `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`, `curl`, `zip`, `fileinfo`, `tokenizer`, `dom`, `xml`; `pdo_mysql` / `pdo_pgsql` to monitor MySQL / PostgreSQL | same | same |
 | Node.js 22+ and npm | winget `OpenJS.NodeJS.LTS` (Chocolatey `nodejs-lts` where winget is missing) | Homebrew `node@22` | distribution, or NodeSource 22.x |
 | Git | winget `Git.Git` (or Chocolatey `git`) | Xcode Command Line Tools | `git` |
