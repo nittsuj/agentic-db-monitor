@@ -144,6 +144,27 @@ function Enable-PhpExtensions($names) {
     }
 }
 
+# PHP on Windows ships without CA certificates, so HTTPS from PHP (cURL error 60)
+# fails until curl.cainfo points at a bundle; native:install needs it to
+# download NativePHP's PHP binary. Composer is not affected: it brings its own.
+# Uses the bundle curl.se publishes from Mozilla's list.
+function Set-PhpCaBundle {
+    $current = (& php -r 'echo ini_get("curl.cainfo");')
+    if ($current -and (Test-Path $current)) { return }
+    $ini = (& php -r 'echo php_ini_loaded_file();')
+    if (-not $ini) {
+        Write-Host '  no php.ini is loaded; cannot set a CA bundle for PHP.' -ForegroundColor Yellow
+        return
+    }
+    $phpDir = Split-Path -Parent (Get-Command php).Source
+    $bundle = Join-Path $phpDir 'cacert.pem'
+    if (-not (Test-Path $bundle)) {
+        Invoke-WebRequest -Uri 'https://curl.se/ca/cacert.pem' -OutFile $bundle -UseBasicParsing
+    }
+    Add-Content -Path $ini -Value "`r`ncurl.cainfo = `"$bundle`"`r`nopenssl.cafile = `"$bundle`"`r`n" -Encoding ascii
+    Write-Host "  set curl.cainfo and openssl.cafile to $bundle"
+}
+
 # $ErrorActionPreference does not stop on a failing program (composer, npm, php):
 # check its exit code instead, so a failed step is not followed by the next one.
 # No param block on purpose: a plain function hands every token, "--force" too,
@@ -223,6 +244,7 @@ if ($missing.Count -gt 0 -or $optional.Count -gt 0) {
 if ($SkipProject) { Write-Host "`nTools are ready." -ForegroundColor Green; exit 0 }
 
 Write-Step "Preparing the project in $ProjectRoot"
+Set-PhpCaBundle
 Push-Location $ProjectRoot
 try {
     Invoke-Native composer install --no-interaction
