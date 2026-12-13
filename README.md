@@ -155,39 +155,39 @@ sequenceDiagram
 
 **Dashboard:** KPI metric cards, charts, and active project health status.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](screenshots/dashboard.png)
 
 **Chat workspace:** sessions on the left, the conversation in the middle, and tool output on the right.
 
-![Chat workspace](docs/screenshots/chat-workspace.png)
+![Chat workspace](screenshots/chat-workspace.png)
 
 **Streaming response:** send button disabled while the assistant streams its reply.
 
-![Loading state while the AI answers](docs/screenshots/chat-loading.png)
+![Loading state while the AI answers](screenshots/chat-loading.png)
 
 **Code panel:** syntax-highlighted code blocks from the latest assistant reply.
 
-![Code panel](docs/screenshots/chat-code-panel.png)
+![Code panel](screenshots/chat-code-panel.png)
 
 **Tool log panel:** recent tool executions recorded for the active chat session.
 
-![Tool log panel](docs/screenshots/tool-log-panel.png)
+![Tool log panel](screenshots/tool-log-panel.png)
 
 **Chat history:** full conversation view with expanded tool execution logs.
 
-![Chat history](docs/screenshots/chat-history.png)
+![Chat history](screenshots/chat-history.png)
 
 **Approvals queue:** pending SQL mutation proposals awaiting explicit approval.
 
-![Approvals queue](docs/screenshots/approvals.png)
+![Approvals queue](screenshots/approvals.png)
 
 **Schema scan:** background scan progress bar updated via `wire:poll`.
 
-![Scan progress bar](docs/screenshots/scan-progress.png)
+![Scan progress bar](screenshots/scan-progress.png)
 
 **Desktop app:** the NativePHP desktop window running locally.
 
-![Desktop app](docs/screenshots/desktop-app.png)
+![Desktop app](screenshots/desktop-app.png)
 
 ## Diagnostic tools
 
@@ -827,7 +827,7 @@ Then:
 2. Open **Chat diagnostik → Riwayat** and open (**Buka**) a conversation with **12** messages from 2 days ago. That is the seeded one, with 18 tool logs from all three agents.
 3. Open the Debugbar **Queries** tab. The history adds 7 queries (`chat_sessions`, `projects`, `chat_messages`, `tool_execution_logs` and the three agent tables), each with `where … in (…)`, and none per message or per log. The rest of the count is login and the page layout. One layout query, the project list, runs twice because two layout components load it; it does not grow with the conversation.
 
-![Laravel Debugbar: chat history queries](docs/screenshots/debugbar-chat-history.png)
+![Laravel Debugbar: chat history queries](screenshots/debugbar-chat-history.png)
 
 Stop it with Ctrl+C. Everything these steps create is ignored by git (`vendor/`, `node_modules/`, `public/build/`, `database/debugbar.sqlite`, files under `storage/`) and stays owned by your user.
 
@@ -874,9 +874,11 @@ php artisan config:clear
 2. The proposed SQL lands in **Persetujuan**, where `staf` sees it as read-only (*Menunggu persetujuan admin*) and cannot execute or reject it.
 3. Log in as `admin@example.com`, open **Persetujuan**, and approve or reject the queued SQL action.
 
-<!-- Sidebar screenshots (capture locally as admin and staf): -->
-<!-- ![Sidebar as admin](screenshots/sidebar-admin.png) -->
-<!-- ![Sidebar as staf](screenshots/sidebar-staf.png) -->
+The same pending action, seen by an admin (with **Tolak** and **Setujui**) and by staf (waiting for an admin). The staf sidebar has no **Pengaturan AI** or **Pengguna**:
+
+![Approvals as admin](screenshots/rbac-admin-approvals.png)
+
+![Approvals as staf](screenshots/rbac-staf-approvals.png)
 
 ## Measuring the assistant's correctness
 
@@ -1003,4 +1005,4 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_US
 
 - [ASET-DAN-LISENSI.md](ASET-DAN-LISENSI.md): which UI assets are the team's own work and which third-party components are used under which licence (for the HKI registration).
 
-Design documents are in `docs/`: high-level design, ERD, user stories, naming conventions, and per-flow activity and sequence diagrams. The Livewire chat workspace (component events, flow diagram, screenshots) is described in [LIVEWIRE_CHAT.md](LIVEWIRE_CHAT.md).
+The database schema (ERD) is in [Database schema](#database-schema-chat-and-tool-execution-logs) above. The Livewire chat workspace (component events, flow diagram, screenshots) is described in [LIVEWIRE_CHAT.md](LIVEWIRE_CHAT.md).

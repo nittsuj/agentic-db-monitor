@@ -82,6 +82,6 @@ sequenceDiagram
 
 ## Screenshots
 
-![Chat workspace](docs/screenshots/chat-workspace.png)
-![Loading state while the AI answers](docs/screenshots/chat-loading.png)
-![Scan progress bar](docs/screenshots/scan-progress.png)
+![Chat workspace](screenshots/chat-workspace.png)
+![Loading state while the AI answers](screenshots/chat-loading.png)
+![Scan progress bar](screenshots/scan-progress.png)
