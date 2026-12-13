@@ -28,22 +28,32 @@ jobs:
             runner: windows-latest
             os: win
             arch: x64
+            spc: spc-windows-x64.exe
           - label: macOS Apple silicon
             runner: macos-latest
             os: mac
             arch: arm64
+            spc: spc-macos-aarch64
           - label: macOS Intel
             runner: macos-15-intel
             os: mac
             arch: x64
+            spc: spc-macos-x86_64
           - label: Linux x64
             runner: ubuntu-22.04
             os: linux
             arch: x64
+            spc: spc-linux-x86_64
 
     env:
       # No signing identity on the runners: skip the search instead of failing.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # The PHP that goes inside the installer. NativePHP's ready-made binaries
+      # have no MySQL or Postgres drivers, so the app could not connect to any
+      # target database. We build our own with static-php-cli: the extensions
+      # those binaries have, plus pdo_mysql and pdo_pgsql.
+      PHP_BUNDLE_VERSION: '8.4'
+      PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,sqlite3,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
 
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +70,66 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+
+      # Compiling PHP takes a while, so the result is cached until the version
+      # or the extension list changes.
+      - name: Restore the bundled PHP
+        id: php-bundle-cache
+        uses: actions/cache@v4
+        with:
+          path: php-bundle
+          key: php-bundle-${{ matrix.os }}-${{ matrix.arch }}-${{ env.PHP_BUNDLE_VERSION }}-${{ hashFiles('.github/workflows/desktop-build.yml') }}
+
+      - name: Build the bundled PHP with static-php-cli
+        if: steps.php-bundle-cache.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          # static-php-cli downloads sources from GitHub; the token avoids rate limits.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bundle_dir="$PWD/php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}"
+          # Work outside the checkout, so the PHP sources don't end up in the app.
+          mkdir -p "$RUNNER_TEMP/spc" && cd "$RUNNER_TEMP/spc"
+          # Keep the file name: on Windows it must end in .exe to run.
+          spc="./${{ matrix.spc }}"
+          curl -fsSL -o "$spc" "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/${{ matrix.spc }}"
+          chmod +x "$spc"
+          "$spc" doctor --auto-fix
+          "$spc" download --with-php="$PHP_BUNDLE_VERSION" --for-extensions="$PHP_BUNDLE_EXTENSIONS" --prefer-pre-built
+          "$spc" build "$PHP_BUNDLE_EXTENSIONS" --build-cli
+
+          # NativePHP reads <NATIVEPHP_PHP_BINARY_PATH>bin/<os>/<arch>/php-<version>.zip,
+          # a zip holding only the php (or php.exe) binary.
+          mkdir -p "$bundle_dir"
+          if [[ "${{ matrix.os }}" == "win" ]]; then
+            7z a -tzip "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" ./buildroot/bin/php.exe
+          else
+            zip -j "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" buildroot/bin/php
+          fi
+
+      - name: Check the bundled PHP has the database drivers
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_dir="$RUNNER_TEMP/php-check"
+          mkdir -p "$check_dir"
+          zip_file="php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}/php-$PHP_BUNDLE_VERSION.zip"
+          if [[ "${{ matrix.os }}" == "win" ]]; then
+            7z x -y "$zip_file" -o"$check_dir"
+          else
+            unzip -o "$zip_file" -d "$check_dir"
+          fi
+          php_bin="$check_dir/php"
+          [[ "${{ matrix.os }}" == "win" ]] && php_bin="$check_dir/php.exe"
+          "$php_bin" -v
+          # tr: php.exe prints Windows line endings.
+          modules=$("$php_bin" -m | tr -d '\r')
+          for ext in pdo_sqlite pdo_mysql pdo_pgsql intl mbstring openssl curl; do
+            grep -qix "$ext" <<<"$modules" || { echo "Missing extension: $ext"; exit 1; }
+          done
+          # Relative to the project; config/nativephp.php keeps php-bundle out of the app.
+          echo "NATIVEPHP_PHP_BINARY_PATH=php-bundle/" >> "$GITHUB_ENV"
 
       - name: Install Linux packaging tools
         if: matrix.os == 'linux'
