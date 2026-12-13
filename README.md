@@ -414,6 +414,33 @@ php artisan assistant:eval "Hatch Inventory (local)" --provider=ollama --timeout
 
 Do not commit the `--json` files.
 
+## Search, tool logs and admin overview
+
+**Chat history search** (`/chat/history`). The search box matches a conversation's title, its project's name, or the text of any of its messages. The select narrows the list to one project. Both are plain GET parameters (`?q=deadlock&project=<uuid>`), so a search can be bookmarked and the back button works. The list shows 15 conversations a page. `ChatHistoryController::index()` builds the query with `when()`, one condition per filter, and `paginate(15)->withQueryString()` keeps `q` and `project` on the "Berikutnya" and "Sebelumnya" links. The ownership filter (`whereBelongsTo($user)`) is always applied first, and the three search conditions sit in one `where()` group, so a search never shows another user's chats.
+
+![Chat history with a search for "tabel"](screenshots/chat-history-search.png)
+
+**Log alat** (`/tools/logs`, linked from the history page). Every tool the agents ran for you, newest first, 20 a page. Filter by text (tool name or arguments), status (`success` or `error`) and agent; the filters stay on the page links. Each row opens its arguments and the first 500 characters of the result, and **Buka** jumps to the conversation. You only see your own calls: those made in your chats, and those made with your API token (marked **API**). The page loads its rows, their agents and their messages in a fixed number of queries, however many rows there are.
+
+![Tool log filtered to errors](screenshots/tool-logs.png)
+
+**Ringkasan** (`/panel`). An overview of the whole app, built with [Filament](https://filamentphp.com) v4. Filament runs on Livewire, like the rest of the app, so it adds no second front-end stack. It uses the app's own login. Every number is one `count()` query:
+
+| Widget | Counts |
+|---|---|
+| Pengguna | registered users |
+| Project | monitored databases |
+| Percakapan | chat sessions, with the number of messages |
+| Panggilan alat (7 hari) | tool calls in the last 7 days, and how many failed |
+| Menunggu persetujuan | SQL proposals still pending |
+| Pemindaian | schema scans, and how many failed |
+
+Below them, a bar chart shows the five most used tools (one `group by` query), and a table lists the latest SQL actions from the action log, searchable by project and command. The panel is open to every signed-in user for now and becomes admin-only once RBAC is merged.
+
+![Ringkasan admin overview](screenshots/admin-overview.png)
+
+The demo seed adds 12 titled conversations per demo project (`ChatHistorySeeder`), so there are enough rows to search and page through. Try searching for `deadlock`.
+
 ## Tests
 
 ```bash
