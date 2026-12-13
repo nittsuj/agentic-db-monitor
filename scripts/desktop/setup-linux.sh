@@ -4,7 +4,7 @@
 #
 # Supports apt (Debian, Ubuntu, Mint), dnf (Fedora, RHEL) and pacman (Arch, Manjaro).
 # Checks first and only installs what is missing:
-#   - PHP 8.3+ with the extensions the app uses, and Composer
+#   - PHP 8.4.1 to 8.5 with the extensions the app uses, and Composer
 #     (from the distribution when it is new enough, otherwise from php.new)
 #   - Node.js 22+ and npm (from NodeSource when the distribution's is too old)
 #   - Git, curl, unzip, OpenSSH client (used for SSH tunnels)
@@ -98,13 +98,13 @@ check_system_packages() {
 install_system_packages() {
     [[ ${#MISSING_PKGS[@]} -eq 0 ]] && return
     case "$PM" in
-        apt) $SUDO apt-get update && $SUDO apt-get install -y "${MISSING_PKGS[@]}" ;;
+        apt) $SUDO apt-get update && $SUDO apt-get install -y --no-install-recommends "${MISSING_PKGS[@]}" ;;
         dnf) $SUDO dnf install -y "${MISSING_PKGS[@]}" ;;
         pacman) $SUDO pacman -Sy --needed --noconfirm "${MISSING_PKGS[@]}" ;;
     esac
 }
 
-# The distribution's PHP is used when it is 8.3 or newer; otherwise php.new
+# The distribution's PHP is used when it is 8.4.1 to 8.5; otherwise php.new
 # installs a current PHP with Composer for this user.
 install_php() {
     local candidate=""
@@ -114,10 +114,10 @@ install_php() {
         pacman) candidate="$(pacman -Si php 2>/dev/null | awk -F': ' '/^Version/ {print $2}' | sed 's/-.*//')" ;;
     esac
 
-    if [[ -n "$candidate" ]] && version_ge "$candidate" "$MIN_PHP"; then
+    if [[ -n "$candidate" ]] && version_ge "$candidate" "$MIN_PHP" && ! version_ge "$candidate" "$MAX_PHP_EXCLUSIVE"; then
         echo "  installing PHP $candidate from $PM..."
         case "$PM" in
-            apt) $SUDO apt-get install -y php-cli php-sqlite3 php-mysql php-pgsql php-mbstring php-curl php-zip php-xml php-intl php-bcmath composer ;;
+            apt) $SUDO apt-get install -y --no-install-recommends php-cli php-sqlite3 php-mysql php-pgsql php-mbstring php-curl php-zip php-xml php-intl php-bcmath composer ;;
             dnf) $SUDO dnf install -y php-cli php-pdo php-mysqlnd php-pgsql php-mbstring php-xml php-intl php-bcmath php-process composer ;;
             # Arch ships the extensions with php but leaves some disabled in php.ini.
             pacman)
@@ -128,8 +128,21 @@ install_php() {
                 ;;
         esac
     else
-        echo "  the $PM PHP is older than $MIN_PHP; installing PHP 8.4 and Composer with php.new..."
-        /bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.4)"
+        echo "  the $PM PHP is not between $MIN_PHP and 8.5; installing PHP 8.4 and Composer with php.new..."
+        # The php.new installer starts with `clear` under set -e, which fails when
+        # TERM is unset or "dumb" (containers, CI), so give it a real terminal type.
+        local term="${TERM:-}"
+        [[ -z "$term" || "$term" == "dumb" ]] && term="xterm"
+        # Its last step, installing the Laravel CLI, can fail; the app does not need
+        # it. PHP and Composer are what matter, and "Checking again" verifies them.
+        if ! TERM="$term" /bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.4)"; then
+            if [[ -x "$HOME/.config/herd-lite/bin/php" && -x "$HOME/.config/herd-lite/bin/composer" ]]; then
+                echo "  php.new reported an error after installing PHP and Composer; continuing."
+            else
+                echo "  php.new could not install PHP and Composer." >&2
+                exit 1
+            fi
+        fi
         export PATH="$HOME/.config/herd-lite/bin:$PATH"
     fi
 }
@@ -144,14 +157,15 @@ install_node() {
 
     if [[ "$candidate" =~ ^[0-9]+$ ]] && (( candidate >= MIN_NODE )); then
         case "$PM" in
-            apt) $SUDO apt-get install -y nodejs npm ;;
+            apt) $SUDO apt-get install -y --no-install-recommends nodejs npm ;;
             dnf) $SUDO dnf install -y nodejs npm ;;
             pacman) $SUDO pacman -S --needed --noconfirm nodejs npm ;;
         esac
     else
         echo "  the $PM Node.js is older than $MIN_NODE; adding the NodeSource 22.x repository..."
         case "$PM" in
-            apt) curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash - && $SUDO apt-get install -y nodejs ;;
+            # ${SUDO:+...}: as root SUDO is empty, and a bare "-E" would be run as a command.
+            apt) curl -fsSL https://deb.nodesource.com/setup_22.x | ${SUDO:+$SUDO -E} bash - && $SUDO apt-get install -y --no-install-recommends nodejs ;;
             dnf) curl -fsSL https://rpm.nodesource.com/setup_22.x | $SUDO bash - && $SUDO dnf install -y nodejs ;;
             *) echo "  install Node.js $MIN_NODE+ by hand (for example with nvm), then run this script again." >&2; exit 1 ;;
         esac
