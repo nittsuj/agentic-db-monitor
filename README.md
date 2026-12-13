@@ -7,6 +7,7 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 ## Table of contents
 
 - [How it works](#how-it-works)
+- [How it works: diagrams](#how-it-works-diagrams)
 - [Diagnostic tools](#diagnostic-tools)
 	- [Why analyze_table_bloat returns 20 tables](#why-analyze_table_bloat-returns-20-tables)
 - [Scheduled jobs](#scheduled-jobs)
@@ -40,6 +41,113 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 - **Retention**: metric samples older than 48 hours are pruned hourly; `php artisan telemetry:clear` clears them on demand.
 
 The app stores its own data in MySQL (8.0.13 or newer; the tests also run on in-memory SQLite). The databases you monitor are MySQL or PostgreSQL servers, connected only while a request needs them.
+
+## How it works: diagrams
+
+### Livewire components and events
+
+```mermaid
+flowchart LR
+    SL[SessionList] -- "session-selected" --> CW[ChatWindow]
+    CW -- "message-sent" --> SL
+    CW -- "message-sent" --> TLP[ToolLogPanel]
+    CW -- "approvals-changed" --> SB[Sidebar]
+    CW -- "ai-provider-changed" --> SB
+    AQ[ApprovalQueue] -- "approvals-changed" --> SB
+    AS[AiSettingsForm] -- "ai-provider-changed" --> SB
+```
+
+- `session-selected`: fired by `SessionList` when a user picks an existing chat or starts a new one, telling `ChatWindow` to load that session.
+- `message-sent`: fired by `ChatWindow` after `send()` finishes (even if the reply failed), so `SessionList` reorders recent chats and `ToolLogPanel` refreshes its logs.
+- `approvals-changed`: fired by `ChatWindow` after a reply (in case `propose_mutation` queued a proposal) and by `ApprovalQueue` after approving or denying an action, updating the `Sidebar` badge.
+- `ai-provider-changed`: fired by `AiSettingsForm` on save and by `ChatWindow` when switching the active model, so `Sidebar` updates the displayed provider state.
+
+### Chat message with tool calls
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant CW as ChatWindow (Livewire)
+    participant P as Prism (LLM client)
+    participant L as LLM (Senopati / Ollama / OpenAI)
+    participant R as ToolRegistry
+    participant A as ReadLogAction
+    participant DB as App database
+
+    U->>CW: types a prompt, submits send()
+    CW->>DB: save user ChatMessage
+    CW->>P: prompt + last 20 messages + wrapped tools (max 6 steps)
+    P->>L: request
+    L-->>P: tool call read_log {file, lines}
+    P->>R: execute("read_log", args)
+    R->>R: validate args (regex rules)
+    R->>A: __invoke(...)
+    A-->>R: log lines result
+    R-->>P: result (ToolExecutionRecorder captures call)
+    P->>L: tool result
+    L-->>P: streamed TextDeltaEvent chunks
+    P-->>CW: text chunks
+    CW-->>U: rendered Markdown via wire:stream
+    CW->>DB: save assistant ChatMessage
+    CW->>DB: save ToolExecutionLog rows (agent, status, duration, IP)
+    CW-->>U: dispatch message-sent -> SessionList & ToolLogPanel refresh
+```
+
+### Proposed SQL approval flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant CW as ChatWindow
+    participant L as LLM
+    participant PM as ProposeMutationTool
+    participant PA as PendingAction
+    actor AD as Admin
+    participant AQ as ApprovalQueue
+    participant ME as MutationExecutor
+    participant AL as ActionLog
+
+    U->>CW: asks to modify data (e.g. delete old rows)
+    CW->>L: prompt
+    L-->>CW: tool call propose_mutation {command}
+    CW->>PM: validate single statement (StatementClassifier)
+    PM->>PA: create (status: pending)
+    CW-->>U: reply awaiting approval + dispatch approvals-changed
+    AD->>AQ: click Setujui (approve)
+    AQ->>ME: execute(PendingAction)
+    ME-->>AQ: result
+    AQ->>PA: update status (executed / failed)
+    AQ->>AL: record decision + result
+```
+
+Note: until role-based access control is merged, any signed-in user can approve or deny pending actions in `ApprovalQueue`.
+
+### Background schema scan and queue
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant SP as ScanProgress (Livewire)
+    participant Q as Queue (database)
+    participant W as Queue worker
+    participant J as ScanDatabase job
+    participant N as SendScanFinishedNotification
+
+    U->>SP: click Mulai pindai (start)
+    SP->>Q: create ScanRun (queued) + ScanDatabase::dispatch
+    SP-->>U: progress bar, wire:poll every 1s
+    W->>Q: pick ScanDatabase job
+    W->>J: handle()
+    J->>J: scan tables & update ScanRun progress
+    J-->>U: next wire:poll shows updated progress
+    J->>N: dispatch ScanFinished
+    N-->>U: native OS notification (when running in NativePHP)
+```
+
+- The queue connection is `database` (`QUEUE_CONNECTION` in `.env.example`).
+- Locally, run `php artisan queue:work` to process `ScanDatabase` and scheduled `CollectMetrics` jobs.
+- The desktop build starts a worker automatically (`queue_workers` in `config/nativephp.php`).
+- `CollectMetrics` is scheduled every 5 minutes in `routes/console.php`.
 
 ## Diagnostic tools
 
