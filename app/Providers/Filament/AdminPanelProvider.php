@@ -37,7 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             // Not "admin": the app keeps /admin/... for its own pages.
             ->path('panel')
-            ->brandName('Agentic DB Monitor')
+            ->brandName('Nicodemus')
             ->colors([
                 'primary' => Color::Indigo,
             ])

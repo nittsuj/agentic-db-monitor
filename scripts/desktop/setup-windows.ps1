@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs what the Agentic DB Monitor desktop app (NativePHP) needs on Windows,
+    Installs what the Nicodemus desktop app (NativePHP) needs on Windows,
     then prepares the project so `composer native:dev` and `composer native:build:win` work.
 
 .DESCRIPTION

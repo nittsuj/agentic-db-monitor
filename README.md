@@ -1,4 +1,4 @@
-# Agentic DB Monitor
+# Nicodemus
 
 [![CI](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml)
 
@@ -653,7 +653,7 @@ These run `npm run build` and then `php artisan native:build <os> <arch>`. The i
 
 To build all four installers without owning all three systems, run the **Desktop build** workflow (`.github/workflows/desktop-build.yml`) from the Actions tab, or push a tag such as `v1.2.0`. It builds on Windows, macOS (Apple silicon and Intel) and Ubuntu runners and attaches each installer to the run. The macOS builds are not signed or notarized; macOS asks users to confirm with right-click > Open the first time.
 
-To check an installed build without clicking through it, run `npm run desktop:smoke` (Windows, macOS or Linux; pass the app executable after `--` to test a build that is not installed). It opens the installed app, registers two throwaway users (admin and staf), opens every page as each, checks that staf is refused the admin pages, logs out and back in, and fails on server errors, error screens or JavaScript errors. It deletes the throwaway users when it finishes and saves a screenshot of every page in `agentic-db-monitor-smoke` in the temp folder. It closes a running copy of the app and starts its own. The Desktop build workflow runs the same test on every platform after building.
+To check an installed build without clicking through it, run `npm run desktop:smoke` (Windows, macOS or Linux; pass the app executable after `--` to test a build that is not installed). It opens the installed app, registers two throwaway users (admin and staf), opens every page as each, checks that staf is refused the admin pages, logs out and back in, and fails on server errors, error screens or JavaScript errors. It deletes the throwaway users when it finishes and saves a screenshot of every page in `nicodemus-smoke` in the temp folder. It closes a running copy of the app and starts its own. The Desktop build workflow runs the same test on every platform after building.
 
 What the desktop app adds:
 

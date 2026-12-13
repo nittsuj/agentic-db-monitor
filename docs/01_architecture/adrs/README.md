@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-This folder records the main technical decisions behind Agentic DB Monitor: the tech stack (0001–0011) and the core software design (0012–0016).
+This folder records the main technical decisions behind Nicodemus: the tech stack (0001–0011) and the core software design (0012–0016).
 
 > **What is an ADR?** A short document that captures one important decision, the options that were weighed, and the consequences of the choice. ADRs are not edited once accepted; a new ADR supersedes an old one.
 

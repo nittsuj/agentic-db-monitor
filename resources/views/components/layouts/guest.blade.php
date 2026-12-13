@@ -15,7 +15,7 @@
         <aside class="guest-brand">
             <div class="brand od-row">
                 <span class="brand-mark"><svg class="od-icon"><use href="#i-db" /></svg></span>
-                <span>Agentic DB Monitor</span>
+                <span>Nicodemus</span>
             </div>
 
             <div class="guest-pitch">

@@ -1,18 +1,18 @@
-// Smoke test for the Agentic DB Monitor desktop app, on Windows, macOS and Linux.
+// Smoke test for the Nicodemus desktop app, on Windows, macOS and Linux.
 //
 // Launches the real app with Chromium remote debugging, attaches Playwright and:
 // registers two throwaway QA users (an admin if the app has none yet, then a staf),
 // opens every page as each, checks role-gated pages, logs out and back in, and
 // fails on HTTP 5xx, error screens or JavaScript errors. The QA users are deleted
-// again at the end. Screenshots of every page go to <temp>/agentic-db-monitor-smoke.
+// again at the end. Screenshots of every page go to <temp>/nicodemus-smoke.
 //
 //   npm run desktop:smoke                      # the installed app
 //   npm run desktop:smoke -- <app executable>  # e.g. a build in nativephp/electron/dist
 //
 // Installed app locations it uses by default:
-//   Windows  %LOCALAPPDATA%\Programs\agentic-db-monitor\agentic-db-monitor.exe
-//   macOS    /Applications/Agentic DB Monitor.app/Contents/MacOS/Agentic DB Monitor
-//   Linux    /opt/Agentic DB Monitor/agentic-db-monitor (the .deb)
+//   Windows  %LOCALAPPDATA%\Programs\nicodemus\nicodemus.exe
+//   macOS    /Applications/Nicodemus.app/Contents/MacOS/Nicodemus
+//   Linux    /opt/Nicodemus/nicodemus (the .deb)
 // It closes a running copy of the app first. Needs Node 22.13+.
 // SMOKE_TIMEOUT sets how many seconds to wait for the window (default 90), and
 // SMOKE_SHOTS where the screenshots go.
@@ -23,8 +23,8 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const appName = 'Agentic DB Monitor';
-const fileName = 'agentic-db-monitor';
+const appName = 'Nicodemus';
+const fileName = 'nicodemus';
 const os = process.platform;
 
 const exe = resolve(process.argv[2] ?? {
@@ -43,7 +43,7 @@ const dbPath = join(userData, 'database', 'database.sqlite');
 // The folder holding the app's own files: the .app bundle on macOS.
 const appRoot = os === 'darwin' && exe.includes('.app/') ? exe.slice(0, exe.indexOf('.app/') + 4) : dirname(exe);
 
-const shots = process.env.SMOKE_SHOTS ?? join(tmpdir(), 'agentic-db-monitor-smoke');
+const shots = process.env.SMOKE_SHOTS ?? join(tmpdir(), 'nicodemus-smoke');
 const port = 9333;
 const timeout = Number(process.env.SMOKE_TIMEOUT ?? 90);
 rmSync(shots, { recursive: true, force: true });

@@ -6,7 +6,7 @@ Why build this app instead of using an existing database monitoring tool. Unlike
 
 | Option | Type | Engines | Hosting | Checked |
 |---|---|---|---|---|
-| Agentic DB Monitor (this app) | Desktop app, open code | MySQL, PostgreSQL | Runs on the user's machine; only the LLM call leaves it | — |
+| Nicodemus (this app) | Desktop app, open code | MySQL, PostgreSQL | Runs on the user's machine; only the LLM call leaves it | — |
 | pganalyze | Commercial SaaS | PostgreSQL | Vendor cloud (self-hosted option for enterprise) | *(fill in)* |
 | Datadog Database Monitoring | Commercial SaaS, part of Datadog | MySQL, PostgreSQL, SQL Server, others | Vendor cloud, with an agent near the database | *(fill in)* |
 | Percona Monitoring and Management (PMM) | Open source | MySQL, PostgreSQL, MongoDB | Self-hosted server | *(fill in)* |

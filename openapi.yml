@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Agentic DB Monitor API
+  title: Nicodemus API
   version: 1.0.0
   description: >
     REST API for authentication, AI chat (JSON and Server-Sent Events), and

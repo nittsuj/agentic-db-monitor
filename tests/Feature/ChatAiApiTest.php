@@ -135,7 +135,7 @@ class ChatAiApiTest extends TestCase
             $this->assertEmpty($requests[0]->tools());
         });
         $this->assertSame('dahl', AiChatLog::sole()->provider);
-        $this->assertStringContainsString('Agentic DB Monitor', config('llm-hub.system_prompt'));
+        $this->assertStringContainsString('Nicodemus', config('llm-hub.system_prompt'));
     }
 
     public function test_think_blocks_are_removed_from_the_reply(): void

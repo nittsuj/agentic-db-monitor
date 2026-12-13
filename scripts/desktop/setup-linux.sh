@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs what the Agentic DB Monitor desktop app (NativePHP) needs on Linux,
+# Installs what the Nicodemus desktop app (NativePHP) needs on Linux,
 # then prepares the project so `composer native:dev` and `composer native:build:linux` work.
 #
 # Supports apt (Debian, Ubuntu, Mint), dnf (Fedora, RHEL) and pacman (Arch, Manjaro).

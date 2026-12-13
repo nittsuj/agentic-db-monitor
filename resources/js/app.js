@@ -2,7 +2,7 @@ import { highlightCode } from './highlight';
 import './toasts';
 
 /**
- * Shell behaviour for the Agentic DB Monitor layout: the mobile navigation
+ * Shell behaviour for the Nicodemus layout: the mobile navigation
  * drawer and the appearance toggle. Both are re-applied after a Livewire
  * navigation because the layout is re-rendered then.
  */

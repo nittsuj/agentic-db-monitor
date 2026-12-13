@@ -6,8 +6,8 @@ Every signed-in page shares one shell: a sidebar on the left and the page on the
 
 ```
 ┌───────────────┬──────────────────────────────────────────────┐
-│ ■ Agentic DB  │  Page title                     [Action]     │
-│   Monitor     │  One-line description                        │
+│ ■ Nicodemus   │  Page title                     [Action]     │
+│               │  One-line description                        │
 │               │                                              │
 │ Project aktif │  ┌─ status / alert ───────────────────────┐  │
 │ [project   ▾] │  └────────────────────────────────────────┘  │

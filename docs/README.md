@@ -1,6 +1,6 @@
 # Documentation
 
-Project documentation for Agentic DB Monitor. New here? Read [00_context_summary.md](00_context_summary.md).
+Project documentation for Nicodemus. New here? Read [00_context_summary.md](00_context_summary.md).
 
 ```
 docs/

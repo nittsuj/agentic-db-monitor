@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs what the Agentic DB Monitor desktop app (NativePHP) needs on macOS,
+# Installs what the Nicodemus desktop app (NativePHP) needs on macOS,
 # then prepares the project so `composer native:dev` and `composer native:build:mac` work.
 #
 # Checks first and only installs what is missing:

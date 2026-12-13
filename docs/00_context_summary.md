@@ -4,7 +4,7 @@ Read this first. It is the one-page version of everything else in `docs/`.
 
 ## What the product is
 
-Agentic DB Monitor is a desktop app for watching the health of MySQL and PostgreSQL databases and asking an AI agent why something is slow. The agent reads the database on its own through a fixed set of diagnostic tools. It can never change the database by itself: it can only propose a change, and a person approves or denies it.
+Nicodemus is a desktop app for watching the health of MySQL and PostgreSQL databases and asking an AI agent why something is slow. The agent reads the database on its own through a fixed set of diagnostic tools. It can never change the database by itself: it can only propose a change, and a person approves or denies it.
 
 ## Who uses it
 

@@ -217,7 +217,7 @@ jobs:
         run: |
           cp .env.example .env
           # APP_NAME becomes the installer's name.
-          sed -i.bak 's/^APP_NAME=.*/APP_NAME="Agentic DB Monitor"/' .env && rm .env.bak
+          sed -i.bak 's/^APP_NAME=.*/APP_NAME="Nicodemus"/' .env && rm .env.bak
           echo "APP_ENV=production" >> .env
           echo "APP_DEBUG=false" >> .env
           echo "DEBUGBAR_ENABLED=false" >> .env
@@ -283,7 +283,7 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: agentic-db-monitor-${{ matrix.os }}-${{ matrix.arch }}
+          name: nicodemus-${{ matrix.os }}-${{ matrix.arch }}
           if-no-files-found: error
           path: |
             nativephp/electron/dist/*.exe
@@ -304,9 +304,9 @@ jobs:
           set -euo pipefail
           dist=nativephp/electron/dist
           case "${{ matrix.os }}" in
-            win)   exe="$dist/win-unpacked/agentic-db-monitor.exe" ;;
-            linux) exe="$dist/linux-unpacked/agentic-db-monitor" ;;
-            mac)   exe="$(ls -d "$dist"/mac*/"Agentic DB Monitor.app" | head -1)/Contents/MacOS/Agentic DB Monitor" ;;
+            win)   exe="$dist/win-unpacked/nicodemus.exe" ;;
+            linux) exe="$dist/linux-unpacked/nicodemus" ;;
+            mac)   exe="$(ls -d "$dist"/mac*/"Nicodemus.app" | head -1)/Contents/MacOS/Nicodemus" ;;
           esac
           if [[ "${{ matrix.os }}" == "linux" ]]; then
             # No display on the runner: give Electron a virtual one.

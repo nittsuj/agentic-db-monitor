@@ -10,7 +10,7 @@ flowchart LR
     worker([Queue worker])
     target[(Target database)]
 
-    subgraph system[Agentic DB Monitor]
+    subgraph system[Nicodemus]
         uc01([UC-01 Sign in or register])
         uc02([UC-02 Manage projects])
         uc03([UC-03 View health dashboard])

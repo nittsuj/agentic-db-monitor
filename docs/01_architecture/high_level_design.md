@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     user([User])
-    subgraph app[Agentic DB Monitor]
+    subgraph app[Nicodemus]
         ui[Livewire UI]
         api[REST API /api]
         jobs[Queue worker + scheduler]

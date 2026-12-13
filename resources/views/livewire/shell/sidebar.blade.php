@@ -1,7 +1,7 @@
 <aside class="side" id="side" aria-label="Navigasi utama">
     <a class="brand od-row" href="{{ route('dashboard') }}">
         <span class="brand-mark"><svg class="od-icon"><use href="#i-db" /></svg></span>
-        <span>Agentic DB Monitor</span>
+        <span>Nicodemus</span>
     </a>
 
     <div class="side-section">
