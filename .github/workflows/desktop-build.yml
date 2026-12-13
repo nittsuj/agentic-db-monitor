@@ -52,9 +52,8 @@ jobs:
       # The PHP that goes inside the installer. NativePHP's ready-made binaries
       # have no MySQL or Postgres drivers, so the app could not connect to any
       # target database. We build our own with static-php-cli: the extensions
-      # those binaries have, plus pdo_mysql and pdo_pgsql. No sqlite3: the app
-      # uses SQLite through pdo_sqlite, and static-php-cli's sqlite3 self-test
-      # fails on its prebuilt SQLite.
+      # those binaries have, plus pdo_mysql and pdo_pgsql. (sqlite3 is added by
+      # static-php-cli itself, because pdo_sqlite depends on it.)
       PHP_BUNDLE_VERSION: '8.4'
       PHP_BUNDLE_EXTENSIONS: bcmath,bz2,ctype,curl,dom,fileinfo,filter,gd,iconv,intl,mbstring,opcache,openssl,pdo,pdo_sqlite,phar,session,simplexml,sockets,sodium,tokenizer,xml,zip,zlib,mysqlnd,pdo_mysql,pgsql,pdo_pgsql
 
@@ -94,19 +93,29 @@ jobs:
           bundle_dir="$PWD/php-bundle/bin/${{ matrix.os }}/${{ matrix.arch }}"
           # Work outside the checkout, so the PHP sources don't end up in the app.
           mkdir -p "$RUNNER_TEMP/spc" && cd "$RUNNER_TEMP/spc"
+          # On Windows, Git Bash's GNU tar can't read D:\ paths; static-php-cli
+          # needs Windows' own tar.exe, so System32 goes first.
+          if [[ "${{ matrix.os }}" == "win" ]]; then
+            export PATH="/c/Windows/System32:$PATH"
+          fi
           # Keep the file name: on Windows it must end in .exe to run.
           spc="./${{ matrix.spc }}"
           curl -fsSL -o "$spc" "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/${{ matrix.spc }}"
           chmod +x "$spc"
           "$spc" doctor --auto-fix
           "$spc" download --with-php="$PHP_BUNDLE_VERSION" --for-extensions="$PHP_BUNDLE_EXTENSIONS" --prefer-pre-built
+          # The pre-built SQLite lacks SQLITE_ENABLE_COLUMN_METADATA, which
+          # static-php-cli's sqlite3 self-test requires. Fetch its source instead,
+          # so it's compiled with that flag.
+          "$spc" download --for-libs=sqlite --ignore-cache-sources=sqlite
           "$spc" build "$PHP_BUNDLE_EXTENSIONS" --build-cli
 
           # NativePHP reads <NATIVEPHP_PHP_BINARY_PATH>bin/<os>/<arch>/php-<version>.zip,
           # a zip holding only the php (or php.exe) binary.
           mkdir -p "$bundle_dir"
           if [[ "${{ matrix.os }}" == "win" ]]; then
-            7z a -tzip "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" ./buildroot/bin/php.exe
+            # From inside the folder, so the zip holds php.exe and not buildroot\bin\php.exe.
+            (cd buildroot/bin && 7z a -tzip "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" php.exe)
           else
             zip -j "$bundle_dir/php-$PHP_BUNDLE_VERSION.zip" buildroot/bin/php
           fi
