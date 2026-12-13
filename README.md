@@ -11,6 +11,7 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 	- [Why analyze_table_bloat returns 20 tables](#why-analyze_table_bloat-returns-20-tables)
 - [Scheduled jobs](#scheduled-jobs)
 - [Artisan commands](#artisan-commands)
+- [API](#api)
 - [Option 1: Docker](#option-1-docker-no-local-php-needed)
 - [Option 2: Local setup](#option-2-local-setup)
 - [Option 3: Desktop app (NativePHP)](#option-3-desktop-app-nativephp)
@@ -84,6 +85,300 @@ The trade-off: in a database with more than 20 tables, the smallest ones are not
 | `assistant:eval` | Asks the chat assistant questions about a real database and scores its answers; see **Measuring the assistant's correctness**. |
 | `telemetry:clear` | Deletes metric samples outside the 48-hour window. |
 | `approvals:expire` | Expires stale pending proposals. |
+
+## API
+
+The application exposes a JSON API for authentication, AI chat, and tool execution. The API is intended for authenticated clients, including the NativePHP desktop application.
+
+### Base URL
+
+When running the local Laravel development server:
+
+```text
+http://127.0.0.1:8000
+```
+
+All API endpoints use the `/api` prefix. Send `Accept: application/json` with requests. JSON request bodies should use `Content-Type: application/json`.
+
+### Authentication
+
+The API uses Laravel Sanctum personal access tokens. Obtain a token through `POST /api/login`, then include it in the `Authorization` header:
+
+```http
+Authorization: Bearer YOUR_TOKEN
+```
+
+Tokens are issued with the `chat:ai` and `tools:run` abilities. The default token expiration is 10,080 minutes (7 days), configurable through `SANCTUM_TOKEN_EXPIRATION`.
+
+#### Login
+
+`POST /api/login`
+
+No authentication required.
+
+Request:
+
+```json
+{
+    "email": "admin@example.com",
+    "password": "password",
+    "device_name": "my-client"
+}
+```
+
+Response (`201 Created`):
+
+```json
+{
+    "status": "success",
+    "data": {
+        "token": "YOUR_TOKEN",
+        "token_type": "Bearer",
+        "expires_at": "2026-12-20T13:16:52+00:00"
+    }
+}
+```
+
+The credentials above are the local demo credentials created by `DemoSeeder`. Change them before using a non-development environment.
+
+#### Logout
+
+`POST /api/logout`
+
+Requires authentication. Revokes the current access token.
+
+Response:
+
+```json
+{
+    "status": "success",
+    "message": "Token revoked."
+}
+```
+
+### Endpoints
+
+| Method | Endpoint | Authentication | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/login` | Public | Issue a personal access token. |
+| `POST` | `/api/logout` | Bearer token | Revoke the current token. |
+| `POST` | `/api/chat-ai` | `chat:ai` | Submit a prompt and receive a complete AI response. |
+| `POST` | `/api/chat-ai/stream` | `chat:ai` | Receive an AI response as server-sent events. |
+| `GET` | `/api/tools` | `tools:run` | List available tools and their parameter schemas. |
+| `POST` | `/api/tools/{tool}` | `tools:run` | Execute a registered tool. |
+
+### AI chat
+
+Both chat endpoints accept the same request:
+
+```json
+{
+    "prompt": "Show me the recent database errors."
+}
+```
+
+The `prompt` field is required, must be a string, and cannot exceed 1,000 characters. Leading and trailing whitespace is trimmed.
+
+#### Non-streaming chat
+
+`POST /api/chat-ai`
+
+Returns the completed response with HTTP `201 Created`.
+
+Response:
+
+```json
+{
+    "data": {
+        "session_id": "01...",
+        "model_used": "qwen3:14b",
+        "prompt": "Show me the recent database errors.",
+        "ai_response": "There are...",
+        "timestamp": "2026-12-13 20:00:00"
+    },
+    "status": "success"
+}
+```
+
+The `session_id` identifies the recorded AI chat log. The timestamp uses the application's configured timezone.
+
+#### Streaming chat
+
+`POST /api/chat-ai/stream`
+
+Returns a server-sent event (SSE) stream. Use `curl -N` to prevent the client from buffering streamed output:
+
+```bash
+curl -N http://127.0.0.1:8000/api/chat-ai/stream \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Accept: text/event-stream" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Show me the recent database errors."}'
+```
+
+The stream emits these event types:
+
+| Event | Payload | Description |
+| --- | --- | --- |
+| `delta` | `{"text":"..."}` | A generated text chunk. Multiple events may be emitted. |
+| `done` | Chat response fields | Final response metadata and completed AI response. |
+| `error` | `{"message":"..."}` | Provider failure encountered during streaming. |
+
+Example event sequence:
+
+```text
+event: delta
+data: {"text":"There are "}
+
+event: delta
+data: {"text":"three recent errors."}
+
+event: done
+data: {"session_id":"01...","model_used":"qwen3:14b","prompt":"Show me the recent database errors.","ai_response":"There are three recent errors.","timestamp":"2026-12-13 20:00:00"}
+```
+
+Unlike the non-streaming endpoint, the `done` event contains the resolved chat resource fields directly, without the outer `data` wrapper.
+
+A streaming provider failure is delivered as an `error` event because the HTTP response headers have already been sent.
+
+### Tool execution
+
+#### List available tools
+
+`GET /api/tools`
+
+Requires the `tools:run` ability.
+
+Returns the registered tools and their parameter definitions:
+
+```json
+{
+    "status": "success",
+    "data": [
+        {
+            "name": "read_log",
+            "description": "Log Reader: read the last lines of an application log file in storage/logs.",
+            "parameters": {
+                "file": {
+                    "type": "string",
+                    "required": true
+                },
+                "lines": {
+                    "type": "integer",
+                    "required": false
+                },
+                "filter": {
+                    "type": "string",
+                    "required": false
+                }
+            }
+        }
+    ]
+}
+```
+
+#### Execute a tool
+
+`POST /api/tools/{tool}`
+
+The current registered tool is `read_log`.
+
+Request:
+
+```json
+{
+    "file": "laravel.log",
+    "lines": 5,
+    "filter": "ERROR"
+}
+```
+
+Parameters:
+
+| Parameter | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `file` | string | Yes | Log filename only; must end in `.log`. |
+| `lines` | integer | No | Between 1 and 200; defaults to 50. |
+| `filter` | string | No | Optional keyword, maximum 64 characters. |
+
+Successful response:
+
+```json
+{
+    "status": "success",
+    "tool": "read_log",
+    "data": {
+        "file": "laravel.log",
+        "lines_returned": 1,
+        "total_lines": 100,
+        "filter": "ERROR",
+        "lines": [
+            "[timestamp] local.ERROR: Example error message"
+        ]
+    },
+    "log_id": "01..."
+}
+```
+
+The `log_id` identifies the corresponding tool execution log.
+
+### Error responses
+
+API errors use a consistent JSON structure:
+
+```json
+{
+    "status": "error",
+    "message": "Error description."
+}
+```
+
+Validation errors may also include an `errors` object:
+
+```json
+{
+    "status": "error",
+    "message": "The prompt is required.",
+    "errors": {
+        "prompt": [
+            "The prompt is required."
+        ]
+    }
+}
+```
+
+Common HTTP statuses:
+
+| Status | Meaning |
+| --- | --- |
+| `401 Unauthorized` | Missing, invalid, expired, or revoked token. |
+| `403 Forbidden` | Authenticated token lacks the required ability. |
+| `404 Not Found` | Requested tool is not registered. |
+| `422 Unprocessable Content` | Request validation failed or tool execution encountered a handled error. |
+| `429 Too Many Requests` | API or upstream provider rate limit exceeded. |
+| `502 Bad Gateway` | Upstream AI provider returned another failure, such as an invalid key or refused model. |
+| `503 Service Unavailable` | AI provider is unreachable. |
+
+A non-streaming AI provider failure uses the corresponding HTTP status. A streaming provider failure is instead sent as an SSE `error` event.
+
+### Rate limits
+
+| Endpoint group | Limit | Key |
+| --- | --- | --- |
+| Login | 5 requests per minute | Lowercase email and client IP. |
+| AI chat | 20 requests per minute by default | Authenticated user. |
+| Tools | 30 requests per minute | Authenticated user. |
+
+The AI chat limit is configurable through `LLM_HUB_RATE_LIMIT`. Rate-limit responses use HTTP `429`.
+
+### Security notes
+
+- Protect access tokens like passwords. Do not commit or expose them.
+- Use HTTPS when exposing the API beyond localhost.
+- Tokens are scoped to the `chat:ai` and `tools:run` abilities.
+- The `read_log` tool accepts log filenames rather than arbitrary filesystem paths. It restricts reads to `storage/logs` and checks resolved paths to prevent traversal and symlink escapes.
+- Tool executions are recorded with their arguments, result or error, duration, and caller IP.
+- Use non-demo credentials and provider configuration outside local development.
 
 ## Option 1: Docker (no local PHP needed)
 
