@@ -77,6 +77,10 @@ jobs:
           echo "APP_ENV=production" >> .env
           echo "APP_DEBUG=false" >> .env
           echo "DEBUGBAR_ENABLED=false" >> .env
+          # Filament registers a rate limiter before NativePHP points the default
+          # connection at the app-data database, so a database cache would stay
+          # on the bundled (missing, read-only) database.sqlite.
+          echo "CACHE_STORE=file" >> .env
           # A tag like v1.2.3 sets the app version; a manual run keeps the config default.
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             echo "NATIVEPHP_APP_VERSION=${GITHUB_REF_NAME#v}" >> .env
