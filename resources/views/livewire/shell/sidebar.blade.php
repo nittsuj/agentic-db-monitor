@@ -78,6 +78,12 @@
             @endcan
             @role('admin')
                 <li>
+                    <a href="{{ url('/panel') }}">
+                        <svg class="od-icon"><use href="#i-spark" /></svg>
+                        Ringkasan
+                    </a>
+                </li>
+                <li>
                     <a href="{{ route('admin.users') }}" @if(request()->routeIs('admin.users')) aria-current="page" @endif>
                         <svg class="od-icon"><use href="#i-shield" /></svg>
                         Pengguna
