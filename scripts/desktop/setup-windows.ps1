@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Checks first and only installs what is missing:
-      - PHP 8.3+ with the extensions the app uses, and Composer (via php.new)
+      - PHP 8.4.1 to 8.5 with the extensions the app uses, and Composer (via php.new)
       - Node.js 22+ and npm (via winget, or Chocolatey where winget is missing)
       - Git (via winget or Chocolatey)
       - OpenSSH client, used for SSH tunnels to remote databases (Windows feature)
@@ -30,7 +30,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 
-$MinPhp = [version]'8.3.0'
+$MinPhp = [version]'8.4.1'
+# The locked nette/schema and nette/utils allow PHP up to 8.5, so 8.6 and newer are refused.
+$MaxPhpExclusive = [version]'8.6.0'
 $MinNode = 22
 $PhpExtensions = @('pdo_sqlite', 'sqlite3', 'mbstring', 'openssl', 'curl', 'zip', 'fileinfo', 'tokenizer', 'dom', 'xml')
 # Only needed to monitor a database of that kind, so a missing one is a warning, not a failure.
@@ -73,7 +75,7 @@ function Test-Tools {
     $script:optional.Clear()
 
     $php = Get-PhpVersion
-    if ($php -and $php -ge $MinPhp) {
+    if ($php -and $php -ge $MinPhp -and $php -lt $MaxPhpExclusive) {
         Write-Ok "PHP $php"
         $modules = (& php -m) | ForEach-Object { $_.Trim().ToLower() }
         foreach ($ext in $PhpExtensions) {
@@ -87,7 +89,7 @@ function Test-Tools {
             $script:optional.Add($ext)
         }
     } else {
-        Write-Miss "PHP $MinPhp or newer$(if ($php) { " (found $php)" })"
+        Write-Miss "PHP $MinPhp up to 8.5$(if ($php) { " (found $php)" })"
         $script:missing.Add('php')
     }
 
@@ -105,12 +107,28 @@ function Test-Tools {
 
 # Uncomments (or adds) extension=<name> in php.ini when the extension's DLL is
 # present. Static PHP builds, such as php.new's, have no DLLs to load.
+# A relative extension_dir ("ext", the default) is relative to php.exe, not to
+# the current folder, and a PHP without a loaded php.ini gets one made from
+# php.ini-production next to php.exe.
 function Enable-PhpExtensions($names) {
+    $phpDir = Split-Path -Parent (Get-Command php).Source
     $ini = (& php -r 'echo php_ini_loaded_file();')
+    if (-not $ini) {
+        $template = Join-Path $phpDir 'php.ini-production'
+        if (-not (Test-Path $template)) {
+            Write-Host "  no php.ini is loaded and $template is missing; cannot enable extensions." -ForegroundColor Yellow
+            return
+        }
+        $ini = Join-Path $phpDir 'php.ini'
+        Copy-Item $template $ini
+        Add-Content -Path $ini -Value "`r`nextension_dir = `"$(Join-Path $phpDir 'ext')`"`r`n" -Encoding ascii
+        Write-Host "  created $ini from php.ini-production"
+    }
     $extDir = (& php -r 'echo ini_get("extension_dir");')
+    if (-not [System.IO.Path]::IsPathRooted($extDir)) { $extDir = Join-Path $phpDir $extDir }
     foreach ($name in $names) {
         $dll = Join-Path $extDir "php_$name.dll"
-        if (-not $ini -or -not (Test-Path $dll)) {
+        if (-not (Test-Path $dll)) {
             Write-Host "  $name cannot be enabled: this PHP build has no $dll." -ForegroundColor Yellow
             Write-Host '    Use a PHP build that ships it, such as Laravel Herd or windows.php.net (Thread Safe x64 zip).'
             continue
@@ -124,6 +142,16 @@ function Enable-PhpExtensions($names) {
         Set-Content -Path $ini -Value $content -Encoding ascii
         Write-Host "  enabled $name in $ini"
     }
+}
+
+# $ErrorActionPreference does not stop on a failing program (composer, npm, php):
+# check its exit code instead, so a failed step is not followed by the next one.
+# No param block on purpose: a plain function hands every token, "--force" too,
+# to the program in $args instead of treating it as one of its own parameters.
+function Invoke-Native {
+    $command, $rest = $args
+    & $command @rest
+    if ($LASTEXITCODE -ne 0) { throw "$command $($rest -join ' ') failed with exit code $LASTEXITCODE." }
 }
 
 # winget where it exists (Windows 10 1809+ and 11); Chocolatey otherwise, as on
@@ -193,14 +221,16 @@ if ($SkipProject) { Write-Host "`nTools are ready." -ForegroundColor Green; exit
 Write-Step "Preparing the project in $ProjectRoot"
 Push-Location $ProjectRoot
 try {
-    composer install --no-interaction
+    Invoke-Native composer install --no-interaction
     if (-not (Test-Path '.env')) { Copy-Item '.env.example' '.env' }
-    php artisan key:generate --no-interaction
+    # Only a new .env gets a key: replacing APP_KEY makes the encrypted
+    # database passwords and AI API keys already saved unreadable.
+    if (-not (Select-String -Path '.env' -Pattern '^APP_KEY=.+' -Quiet)) { Invoke-Native php artisan key:generate --no-interaction }
     if (-not (Test-Path 'database\database.sqlite')) { New-Item -ItemType File 'database\database.sqlite' | Out-Null }
-    php artisan migrate --force --no-interaction
-    npm ci
-    npm run build
-    php artisan native:install --force --no-interaction
+    Invoke-Native php artisan migrate --force --no-interaction
+    Invoke-Native npm ci
+    Invoke-Native npm run build
+    Invoke-Native php artisan native:install --force --no-interaction
 } finally {
     Pop-Location
 }
