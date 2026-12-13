@@ -1,6 +1,32 @@
 # Agentic DB Monitor
 
+[![CI](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml)
+
 AI-assisted database monitoring and troubleshooting as a local desktop app. Chat in plain English to diagnose MySQL/PostgreSQL performance issues, let the assistant run read-only diagnostic checks automatically, and gate every write action behind explicit per-write approval.
+
+## Table of contents
+
+- [How it works](#how-it-works)
+- [How it works: diagrams](#how-it-works-diagrams)
+- [Screenshots](#screenshots)
+- [Diagnostic tools](#diagnostic-tools)
+	- [Why analyze_table_bloat returns 20 tables](#why-analyze_table_bloat-returns-20-tables)
+- [Scheduled jobs](#scheduled-jobs)
+- [Artisan commands](#artisan-commands)
+- [API](#api)
+- [Option 1: Docker](#option-1-docker-no-local-php-needed)
+- [Option 2: Local setup](#option-2-local-setup)
+- [Option 3: Desktop app (NativePHP)](#option-3-desktop-app-nativephp)
+	- [Dependencies per operating system](#dependencies-per-operating-system)
+	- [Testing the setup scripts without every machine](#testing-the-setup-scripts-without-every-machine)
+	- [Run and build](#run-and-build)
+- [DBPA replay data](#dbpa-replay-data-optional)
+- [Database schema: chat and tool execution logs](#database-schema-chat-and-tool-execution-logs)
+	- [Verifying no N+1](#verifying-no-n1)
+- [Measuring the assistant's correctness](#measuring-the-assistants-correctness)
+- [Tests](#tests)
+- [Team and workflow](#team-and-workflow)
+- [Docs](#docs)
 
 ## How it works
 
@@ -17,6 +43,151 @@ AI-assisted database monitoring and troubleshooting as a local desktop app. Chat
 - **Retention**: metric samples older than 48 hours are pruned hourly; `php artisan telemetry:clear` clears them on demand.
 
 The app stores its own data in MySQL (8.0.13 or newer; the tests also run on in-memory SQLite). The databases you monitor are MySQL or PostgreSQL servers, connected only while a request needs them.
+
+## How it works: diagrams
+
+### Livewire components and events
+
+```mermaid
+flowchart LR
+    SL[SessionList] -- "session-selected" --> CW[ChatWindow]
+    CW -- "message-sent" --> SL
+    CW -- "message-sent" --> TLP[ToolLogPanel]
+    CW -- "approvals-changed" --> SB[Sidebar]
+    CW -- "ai-provider-changed" --> SB
+    AQ[ApprovalQueue] -- "approvals-changed" --> SB
+    AS[AiSettingsForm] -- "ai-provider-changed" --> SB
+```
+
+- `session-selected`: fired by `SessionList` when a user picks an existing chat or starts a new one, telling `ChatWindow` to load that session.
+- `message-sent`: fired by `ChatWindow` after `send()` finishes (even if the reply failed), so `SessionList` reorders recent chats and `ToolLogPanel` refreshes its logs.
+- `approvals-changed`: fired by `ChatWindow` after a reply (in case `propose_mutation` queued a proposal) and by `ApprovalQueue` after approving or denying an action, updating the `Sidebar` badge.
+- `ai-provider-changed`: fired by `AiSettingsForm` on save and by `ChatWindow` when switching the active model, so `Sidebar` updates the displayed provider state.
+
+### Chat message with tool calls
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant CW as ChatWindow (Livewire)
+    participant P as Prism (LLM client)
+    participant L as LLM (Senopati / Ollama / OpenAI)
+    participant R as ToolRegistry
+    participant A as ReadLogAction
+    participant DB as App database
+
+    U->>CW: types a prompt, submits send()
+    CW->>DB: save user ChatMessage
+    CW->>P: prompt + last 20 messages + wrapped tools (max 6 steps)
+    P->>L: request
+    L-->>P: tool call read_log {file, lines}
+    P->>R: execute("read_log", args)
+    R->>R: validate args (regex rules)
+    R->>A: __invoke(...)
+    A-->>R: log lines result
+    R-->>P: result (ToolExecutionRecorder captures call)
+    P->>L: tool result
+    L-->>P: streamed TextDeltaEvent chunks
+    P-->>CW: text chunks
+    CW-->>U: rendered Markdown via wire:stream
+    CW->>DB: save assistant ChatMessage
+    CW->>DB: save ToolExecutionLog rows (agent, status, duration, IP)
+    CW-->>U: dispatch message-sent -> SessionList & ToolLogPanel refresh
+```
+
+### Proposed SQL approval flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant CW as ChatWindow
+    participant L as LLM
+    participant PM as ProposeMutationTool
+    participant PA as PendingAction
+    actor AD as Admin
+    participant AQ as ApprovalQueue
+    participant ME as MutationExecutor
+    participant AL as ActionLog
+
+    U->>CW: asks to modify data (e.g. delete old rows)
+    CW->>L: prompt
+    L-->>CW: tool call propose_mutation {command}
+    CW->>PM: validate single statement (StatementClassifier)
+    PM->>PA: create (status: pending)
+    CW-->>U: reply awaiting approval + dispatch approvals-changed
+    AD->>AQ: click Setujui (approve)
+    AQ->>ME: execute(PendingAction)
+    ME-->>AQ: result
+    AQ->>PA: update status (executed / failed)
+    AQ->>AL: record decision + result
+```
+
+Note: until role-based access control is merged, any signed-in user can approve or deny pending actions in `ApprovalQueue`.
+
+### Background schema scan and queue
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant SP as ScanProgress (Livewire)
+    participant Q as Queue (database)
+    participant W as Queue worker
+    participant J as ScanDatabase job
+    participant N as SendScanFinishedNotification
+
+    U->>SP: click Mulai pindai (start)
+    SP->>Q: create ScanRun (queued) + ScanDatabase::dispatch
+    SP-->>U: progress bar, wire:poll every 1s
+    W->>Q: pick ScanDatabase job
+    W->>J: handle()
+    J->>J: scan tables & update ScanRun progress
+    J-->>U: next wire:poll shows updated progress
+    J->>N: dispatch ScanFinished
+    N-->>U: native OS notification (when running in NativePHP)
+```
+
+- The queue connection is `database` (`QUEUE_CONNECTION` in `.env.example`).
+- Locally, run `php artisan queue:work` to process `ScanDatabase` and scheduled `CollectMetrics` jobs.
+- The desktop build starts a worker automatically (`queue_workers` in `config/nativephp.php`).
+- `CollectMetrics` is scheduled every 5 minutes in `routes/console.php`.
+
+## Screenshots
+
+**Dashboard:** KPI metric cards, charts, and active project health status.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Chat workspace:** sessions on the left, the conversation in the middle, and tool output on the right.
+
+![Chat workspace](docs/screenshots/chat-workspace.png)
+
+**Streaming response:** send button disabled while the assistant streams its reply.
+
+![Loading state while the AI answers](docs/screenshots/chat-loading.png)
+
+**Code panel:** syntax-highlighted code blocks from the latest assistant reply.
+
+![Code panel](docs/screenshots/chat-code-panel.png)
+
+**Tool log panel:** recent tool executions recorded for the active chat session.
+
+![Tool log panel](docs/screenshots/tool-log-panel.png)
+
+**Chat history:** full conversation view with expanded tool execution logs.
+
+![Chat history](docs/screenshots/chat-history.png)
+
+**Approvals queue:** pending SQL mutation proposals awaiting explicit approval.
+
+![Approvals queue](docs/screenshots/approvals.png)
+
+**Schema scan:** background scan progress bar updated via `wire:poll`.
+
+![Scan progress bar](docs/screenshots/scan-progress.png)
+
+**Desktop app:** the NativePHP desktop window running locally.
+
+![Desktop app](docs/screenshots/desktop-app.png)
 
 ## Diagnostic tools
 
@@ -63,6 +234,300 @@ The trade-off: in a database with more than 20 tables, the smallest ones are not
 | `telemetry:clear` | Deletes metric samples outside the 48-hour window. |
 | `approvals:expire` | Expires stale pending proposals. |
 
+## API
+
+The application exposes a JSON API for authentication, AI chat, and tool execution. The API is intended for authenticated clients, including the NativePHP desktop application.
+
+### Base URL
+
+When running the local Laravel development server:
+
+```text
+http://127.0.0.1:8000
+```
+
+All API endpoints use the `/api` prefix. Send `Accept: application/json` with requests. JSON request bodies should use `Content-Type: application/json`.
+
+### Authentication
+
+The API uses Laravel Sanctum personal access tokens. Obtain a token through `POST /api/login`, then include it in the `Authorization` header:
+
+```http
+Authorization: Bearer YOUR_TOKEN
+```
+
+Tokens are issued with the `chat:ai` and `tools:run` abilities. The default token expiration is 10,080 minutes (7 days), configurable through `SANCTUM_TOKEN_EXPIRATION`.
+
+#### Login
+
+`POST /api/login`
+
+No authentication required.
+
+Request:
+
+```json
+{
+    "email": "admin@example.com",
+    "password": "password",
+    "device_name": "my-client"
+}
+```
+
+Response (`201 Created`):
+
+```json
+{
+    "status": "success",
+    "data": {
+        "token": "YOUR_TOKEN",
+        "token_type": "Bearer",
+        "expires_at": "2026-12-20T13:16:52+00:00"
+    }
+}
+```
+
+The credentials above are the local demo credentials created by `DemoSeeder`. Change them before using a non-development environment.
+
+#### Logout
+
+`POST /api/logout`
+
+Requires authentication. Revokes the current access token.
+
+Response:
+
+```json
+{
+    "status": "success",
+    "message": "Token revoked."
+}
+```
+
+### Endpoints
+
+| Method | Endpoint | Authentication | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/login` | Public | Issue a personal access token. |
+| `POST` | `/api/logout` | Bearer token | Revoke the current token. |
+| `POST` | `/api/chat-ai` | `chat:ai` | Submit a prompt and receive a complete AI response. |
+| `POST` | `/api/chat-ai/stream` | `chat:ai` | Receive an AI response as server-sent events. |
+| `GET` | `/api/tools` | `tools:run` | List available tools and their parameter schemas. |
+| `POST` | `/api/tools/{tool}` | `tools:run` | Execute a registered tool. |
+
+### AI chat
+
+Both chat endpoints accept the same request:
+
+```json
+{
+    "prompt": "Show me the recent database errors."
+}
+```
+
+The `prompt` field is required, must be a string, and cannot exceed 1,000 characters. Leading and trailing whitespace is trimmed.
+
+#### Non-streaming chat
+
+`POST /api/chat-ai`
+
+Returns the completed response with HTTP `201 Created`.
+
+Response:
+
+```json
+{
+    "data": {
+        "session_id": "01...",
+        "model_used": "qwen3:14b",
+        "prompt": "Show me the recent database errors.",
+        "ai_response": "There are...",
+        "timestamp": "2026-12-13 20:00:00"
+    },
+    "status": "success"
+}
+```
+
+The `session_id` identifies the recorded AI chat log. The timestamp uses the application's configured timezone.
+
+#### Streaming chat
+
+`POST /api/chat-ai/stream`
+
+Returns a server-sent event (SSE) stream. Use `curl -N` to prevent the client from buffering streamed output:
+
+```bash
+curl -N http://127.0.0.1:8000/api/chat-ai/stream \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Accept: text/event-stream" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Show me the recent database errors."}'
+```
+
+The stream emits these event types:
+
+| Event | Payload | Description |
+| --- | --- | --- |
+| `delta` | `{"text":"..."}` | A generated text chunk. Multiple events may be emitted. |
+| `done` | Chat response fields | Final response metadata and completed AI response. |
+| `error` | `{"message":"..."}` | Provider failure encountered during streaming. |
+
+Example event sequence:
+
+```text
+event: delta
+data: {"text":"There are "}
+
+event: delta
+data: {"text":"three recent errors."}
+
+event: done
+data: {"session_id":"01...","model_used":"qwen3:14b","prompt":"Show me the recent database errors.","ai_response":"There are three recent errors.","timestamp":"2026-12-13 20:00:00"}
+```
+
+Unlike the non-streaming endpoint, the `done` event contains the resolved chat resource fields directly, without the outer `data` wrapper.
+
+A streaming provider failure is delivered as an `error` event because the HTTP response headers have already been sent.
+
+### Tool execution
+
+#### List available tools
+
+`GET /api/tools`
+
+Requires the `tools:run` ability.
+
+Returns the registered tools and their parameter definitions:
+
+```json
+{
+    "status": "success",
+    "data": [
+        {
+            "name": "read_log",
+            "description": "Log Reader: read the last lines of an application log file in storage/logs.",
+            "parameters": {
+                "file": {
+                    "type": "string",
+                    "required": true
+                },
+                "lines": {
+                    "type": "integer",
+                    "required": false
+                },
+                "filter": {
+                    "type": "string",
+                    "required": false
+                }
+            }
+        }
+    ]
+}
+```
+
+#### Execute a tool
+
+`POST /api/tools/{tool}`
+
+The current registered tool is `read_log`.
+
+Request:
+
+```json
+{
+    "file": "laravel.log",
+    "lines": 5,
+    "filter": "ERROR"
+}
+```
+
+Parameters:
+
+| Parameter | Type | Required | Constraints |
+| --- | --- | --- | --- |
+| `file` | string | Yes | Log filename only; must end in `.log`. |
+| `lines` | integer | No | Between 1 and 200; defaults to 50. |
+| `filter` | string | No | Optional keyword, maximum 64 characters. |
+
+Successful response:
+
+```json
+{
+    "status": "success",
+    "tool": "read_log",
+    "data": {
+        "file": "laravel.log",
+        "lines_returned": 1,
+        "total_lines": 100,
+        "filter": "ERROR",
+        "lines": [
+            "[timestamp] local.ERROR: Example error message"
+        ]
+    },
+    "log_id": "01..."
+}
+```
+
+The `log_id` identifies the corresponding tool execution log.
+
+### Error responses
+
+API errors use a consistent JSON structure:
+
+```json
+{
+    "status": "error",
+    "message": "Error description."
+}
+```
+
+Validation errors may also include an `errors` object:
+
+```json
+{
+    "status": "error",
+    "message": "The prompt is required.",
+    "errors": {
+        "prompt": [
+            "The prompt is required."
+        ]
+    }
+}
+```
+
+Common HTTP statuses:
+
+| Status | Meaning |
+| --- | --- |
+| `401 Unauthorized` | Missing, invalid, expired, or revoked token. |
+| `403 Forbidden` | Authenticated token lacks the required ability. |
+| `404 Not Found` | Requested tool is not registered. |
+| `422 Unprocessable Content` | Request validation failed or tool execution encountered a handled error. |
+| `429 Too Many Requests` | API or upstream provider rate limit exceeded. |
+| `502 Bad Gateway` | Upstream AI provider returned another failure, such as an invalid key or refused model. |
+| `503 Service Unavailable` | AI provider is unreachable. |
+
+A non-streaming AI provider failure uses the corresponding HTTP status. A streaming provider failure is instead sent as an SSE `error` event.
+
+### Rate limits
+
+| Endpoint group | Limit | Key |
+| --- | --- | --- |
+| Login | 5 requests per minute | Lowercase email and client IP. |
+| AI chat | 20 requests per minute by default | Authenticated user. |
+| Tools | 30 requests per minute | Authenticated user. |
+
+The AI chat limit is configurable through `LLM_HUB_RATE_LIMIT`. Rate-limit responses use HTTP `429`.
+
+### Security notes
+
+- Protect access tokens like passwords. Do not commit or expose them.
+- Use HTTPS when exposing the API beyond localhost.
+- Tokens are scoped to the `chat:ai` and `tools:run` abilities.
+- The `read_log` tool accepts log filenames rather than arbitrary filesystem paths. It restricts reads to `storage/logs` and checks resolved paths to prevent traversal and symlink escapes.
+- Tool executions are recorded with their arguments, result or error, duration, and caller IP.
+- Use non-demo credentials and provider configuration outside local development.
+
 ## Option 1: Docker (no local PHP needed)
 
 Requires Docker Desktop running.
@@ -92,7 +557,7 @@ Notes:
 
 Requirements:
 
-- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6; `composer.json` alone says ^8.3)
+- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6)
 - Composer
 - Node.js + npm
 - SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
@@ -362,8 +827,7 @@ Then:
 2. Open **Chat diagnostik → Riwayat** and open (**Buka**) a conversation with **12** messages from 2 days ago. That is the seeded one, with 18 tool logs from all three agents.
 3. Open the Debugbar **Queries** tab. The history adds 7 queries (`chat_sessions`, `projects`, `chat_messages`, `tool_execution_logs` and the three agent tables), each with `where … in (…)`, and none per message or per log. The rest of the count is login and the page layout. One layout query, the project list, runs twice because two layout components load it; it does not grow with the conversation.
 
-<!-- Debugbar screenshot of the Queries tab on the chat history page: -->
-<!-- ![Laravel Debugbar: chat history queries](docs/images/debugbar-chat-history.png) -->
+![Laravel Debugbar: chat history queries](docs/screenshots/debugbar-chat-history.png)
 
 Stop it with Ctrl+C. Everything these steps create is ignored by git (`vendor/`, `node_modules/`, `public/build/`, `database/debugbar.sqlite`, files under `storage/`) and stays owned by your user.
 
@@ -466,6 +930,27 @@ The suite runs on in-memory SQLite by default. To run all of it against MySQL, t
 ```bash
 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=53306 DB_DATABASE=playground DB_USERNAME=root DB_PASSWORD=secret DB_URL= php artisan test
 ```
+
+## Team and workflow
+
+### Roles
+
+| Name | GitHub | Role | Main areas |
+| --- | --- | --- | --- |
+| Mario Napitupulu | Kenzy-TC | Backend developer | Tool registry, Log Reader, mutation executor |
+| Dzuhrillah Hendraines | dzuhrillah14 | Backend developer | Database schema, tool logs, RBAC |
+| Raymond Pardosi | Shadow2j | Frontend (Livewire) | Chat workspace, session list, tool log panel |
+| Indra Wahyu Tirtayasa | Theluckybro | Frontend (Livewire) | Dashboard, search, admin panel |
+| Justin Valentino | nittsuj | AI integration lead | System prompt, providers, tool calling |
+| Brave Juliada | Brave110705 | QA & packaging lead | Tests, CI, README, NativePHP build |
+
+### Git workflow
+
+- `main` holds stable, demo-ready code. Pull requests merge straight into `main`.
+- Each task is developed on a dedicated branch (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
+- Every change goes through a pull request (using [.github/pull_request_template.md](.github/pull_request_template.md)) with at least one teammate review and green GitHub Actions CI checks (`Tests`, `Code style (Pint)`, `Front-end build`) before merging.
+- Commit messages follow `type(scope): summary` (for example, `docs(readme): document the API contract`), keeping one logical change per commit.
+- Larger features are broken down into atomic commits per pull request.
 
 ## Docs
 
