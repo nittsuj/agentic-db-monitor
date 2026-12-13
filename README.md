@@ -1,6 +1,28 @@
 # Agentic DB Monitor
 
+[![CI](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/nittsuj/agentic-db-monitor/actions/workflows/ci.yml)
+
 AI-assisted database monitoring and troubleshooting as a local desktop app. Chat in plain English to diagnose MySQL/PostgreSQL performance issues, let the assistant run read-only diagnostic checks automatically, and gate every write action behind explicit per-write approval.
+
+## Table of contents
+
+- [How it works](#how-it-works)
+- [Diagnostic tools](#diagnostic-tools)
+	- [Why analyze_table_bloat returns 20 tables](#why-analyze_table_bloat-returns-20-tables)
+- [Scheduled jobs](#scheduled-jobs)
+- [Artisan commands](#artisan-commands)
+- [Option 1: Docker](#option-1-docker-no-local-php-needed)
+- [Option 2: Local setup](#option-2-local-setup)
+- [Option 3: Desktop app (NativePHP)](#option-3-desktop-app-nativephp)
+	- [Dependencies per operating system](#dependencies-per-operating-system)
+	- [Testing the setup scripts without every machine](#testing-the-setup-scripts-without-every-machine)
+	- [Run and build](#run-and-build)
+- [DBPA replay data](#dbpa-replay-data-optional)
+- [Database schema: chat and tool execution logs](#database-schema-chat-and-tool-execution-logs)
+	- [Verifying no N+1](#verifying-no-n1)
+- [Measuring the assistant's correctness](#measuring-the-assistants-correctness)
+- [Tests](#tests)
+- [Docs](#docs)
 
 ## How it works
 
