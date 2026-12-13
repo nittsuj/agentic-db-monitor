@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChatHistoryController;
 use App\Http\Controllers\ToolLogController;
+use App\Livewire\Admin\UserRoles;
 use App\Livewire\Approvals\ApprovalQueue;
 use App\Livewire\Chat\ChatWindow;
 use App\Livewire\Dashboard\HealthDashboard;
@@ -28,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/ai', AiSettingsForm::class)->middleware('permission:manage-ai-settings')->name('settings.ai');
     Route::get('/thresholds', ThresholdManager::class)->name('thresholds');
     Route::get('/scan', ScanProgress::class)->name('scan');
+    Route::get('/admin/users', UserRoles::class)->middleware('role:admin')->name('admin.users');
 
     Route::get('/switch-project/{project}', function (Request $request, Project $project) {
         session(['active_project_id' => $project->id]);
