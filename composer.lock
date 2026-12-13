@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7deb8ae879c6c9b20e03945500d0e710",
+    "content-hash": "d117fc4a3cf24323a11efc4ff5a26516",
     "packages": [
         {
             "name": "brick/math",
@@ -2461,8 +2461,7 @@
                     "type": "opencollective"
                 }
             ],
-            "time": "2026-12-05T15:41:40+00:00",
-            "published-time": "2026-12-05T15:42:32+00:00"
+            "time": "2026-12-05T15:41:40+00:00"
         },
         {
             "name": "nesbot/carbon",
@@ -3729,8 +3728,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-09-28T07:16:50+00:00",
-            "published-time": "2026-09-28T07:17:01+00:00"
+            "time": "2026-09-28T07:16:50+00:00"
         },
         {
             "name": "symfony/clock",
@@ -4365,8 +4363,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:28:56+00:00",
-            "published-time": "2026-11-28T12:12:22+00:00"
+            "time": "2026-11-27T13:28:56+00:00"
         },
         {
             "name": "symfony/finder",
@@ -9535,7 +9532,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3"
+        "php": "^8.4"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

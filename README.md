@@ -92,7 +92,7 @@ Notes:
 
 Requirements:
 
-- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6; `composer.json` alone says ^8.3)
+- PHP 8.4.1 up to 8.5 (the locked dependencies need at least 8.4.1 and do not yet allow 8.6)
 - Composer
 - Node.js + npm
 - SQLite by default: `.env.example` uses `database/database.sqlite`. For MySQL 8.0.13 or newer, uncomment the `DB_*` lines in `.env`, which point at the `mysql` service of `compose.yaml`, and start only that service (`DB_*` in `.env` can point at any other server)
