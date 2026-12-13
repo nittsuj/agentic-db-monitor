@@ -4,6 +4,7 @@
     <x-slot:subtitle>Percakapanmu dan alat yang dipakai agen</x-slot:subtitle>
 
     <x-slot:actions>
+        <a class="btn sm ghost" href="{{ route('tools.logs') }}">Log alat</a>
         <a class="btn sm ghost" href="{{ route('chat') }}">Kembali ke chat</a>
     </x-slot:actions>
 
