@@ -281,4 +281,35 @@ class HealthDashboardTest extends TestCase
             ->assertSee('Aksi terakhir')
             ->assertSee('Threshold');
     }
+
+    public function test_health_score_is_the_share_of_the_range_within_thresholds(): void
+    {
+        $project = Project::factory()->create();
+
+        Threshold::factory()->for($project)->create([
+            'key' => 'slow_queries_per_min',
+            'operator' => ThresholdOperator::Gt,
+            'value' => 5.0,
+            'enabled' => true,
+        ]);
+
+        foreach ([2.0, 3.0, 4.0, 9.0] as $i => $value) {
+            MetricSample::factory()->for($project)->create([
+                'key' => 'slow_queries_per_min',
+                'value' => $value,
+                'captured_at' => now()->subMinutes(4 - $i),
+            ]);
+        }
+
+        session(['active_project_id' => $project->id]);
+
+        $component = Livewire::withoutLazyLoading()
+            ->test(HealthDashboard::class)
+            ->call('setRange', 15)
+            ->assertSee('1 metrik melewati threshold')
+            ->assertSee('75%');
+
+        $this->assertSame(75, $component->instance()->healthScore);
+        $this->assertStringContainsString('Slow query / menit = 9', $component->instance()->breachQuestion);
+    }
 }
