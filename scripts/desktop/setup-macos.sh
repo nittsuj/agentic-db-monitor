@@ -5,7 +5,7 @@
 # Checks first and only installs what is missing:
 #   - Xcode Command Line Tools (git, and the codesign/hdiutil tools electron-builder uses for .dmg)
 #   - Homebrew
-#   - PHP 8.3+ with the extensions the app uses, and Composer
+#   - PHP 8.4 (Homebrew php@8.4) with the extensions the app uses, and Composer
 #   - Node.js 22+ and npm
 #   - OpenSSH client (ships with macOS; used for SSH tunnels)
 # Then, unless --skip-project is given: composer install, npm ci, .env, app key,
@@ -62,9 +62,18 @@ if [[ ${#MISSING[@]} -gt 0 || ${#OPTIONAL[@]} -gt 0 ]]; then
         if [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; else eval "$(/usr/local/bin/brew shellenv)"; fi
     fi
 
-    # Homebrew's php is built with pdo_mysql, pdo_pgsql and pdo_sqlite.
-    if needs php || needs_php_ext; then brew install php; fi
+    # Composer first: its formula depends on the unversioned php, which would
+    # otherwise be linked over the pinned version below.
     if needs composer; then brew install composer; fi
+    # Homebrew's php is built with pdo_mysql, pdo_pgsql and pdo_sqlite. Pinned to
+    # php@8.4: the unversioned formula moves to the newest PHP (8.6 by now),
+    # which the locked dependencies refuse.
+    if needs php || needs_php_ext || needs composer; then
+        brew install php@8.4
+        # Put php@8.4 on PATH in place of a newer brew php, if one is linked.
+        brew unlink php >/dev/null 2>&1 || true
+        brew link --overwrite --force php@8.4
+    fi
     if needs node; then brew install node@22 && brew link --overwrite --force node@22; fi
     if needs git; then brew install git; fi
     if needs ssh; then brew install openssh; fi
