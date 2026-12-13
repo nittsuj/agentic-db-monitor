@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Shared checks for setup-macos.sh and setup-linux.sh. Not meant to be run on its own.
 
-MIN_PHP="8.3.0"
+MIN_PHP="8.4.1"
+# The locked nette/schema and nette/utils allow PHP up to 8.5, so 8.6 and newer are refused.
+MAX_PHP_EXCLUSIVE="8.6.0"
 MIN_NODE=22
 PHP_EXTENSIONS=(pdo_sqlite sqlite3 mbstring openssl curl zip fileinfo tokenizer dom xml)
 # Only needed to monitor a database of that kind, so a missing one is a warning, not a failure.
@@ -70,7 +72,7 @@ check_common_tools() {
     if has php; then
         local version
         version="$(php -r 'echo PHP_VERSION;' 2>/dev/null || true)"
-        if version_ge "${version%%-*}" "$MIN_PHP"; then
+        if version_ge "${version%%-*}" "$MIN_PHP" && ! version_ge "${version%%-*}" "$MAX_PHP_EXCLUSIVE"; then
             ok "PHP $version"
             local modules ext
             modules="$(php -m 2>/dev/null | tr '[:upper:]' '[:lower:]')"
@@ -89,11 +91,11 @@ check_common_tools() {
                 fi
             done
         else
-            miss "PHP $MIN_PHP or newer (found $version)"
+            miss "PHP $MIN_PHP up to 8.5 (found $version)"
             MISSING+=("php")
         fi
     else
-        miss "PHP $MIN_PHP or newer"
+        miss "PHP $MIN_PHP up to 8.5"
         MISSING+=("php")
     fi
 
@@ -137,7 +139,9 @@ prepare_project() {
     cd "$ROOT" || exit 1
     composer install --no-interaction
     [[ -f .env ]] || cp .env.example .env
-    php artisan key:generate --no-interaction
+    # Only a new .env gets a key: replacing APP_KEY makes the encrypted
+    # database passwords and AI API keys already saved unreadable.
+    if ! grep -qE '^APP_KEY=.+' .env; then php artisan key:generate --no-interaction; fi
     [[ -f database/database.sqlite ]] || touch database/database.sqlite
     php artisan migrate --force --no-interaction
     npm ci
