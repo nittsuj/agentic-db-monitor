@@ -67,6 +67,6 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 AuthenticatePanel::class,
-            ]);
+            ], isPersistent: true);
     }
 }

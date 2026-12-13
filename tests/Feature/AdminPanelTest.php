@@ -31,7 +31,7 @@ class AdminPanelTest extends TestCase
     {
         parent::setUp();
 
-        $this->user = User::factory()->create();
+        $this->user = User::factory()->admin()->create();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
 
@@ -54,6 +54,20 @@ class AdminPanelTest extends TestCase
     public function test_guests_are_sent_to_the_apps_login(): void
     {
         $this->get('/panel')->assertRedirect(route('login'));
+    }
+
+    public function test_staf_get_a_403(): void
+    {
+        $this->actingAs(User::factory()->staf()->create())
+            ->get('/panel')
+            ->assertForbidden();
+    }
+
+    public function test_a_user_without_a_role_gets_a_403(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/panel')
+            ->assertForbidden();
     }
 
     public function test_a_signed_in_user_sees_the_overview(): void

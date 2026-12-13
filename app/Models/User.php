@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Rbac;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -52,11 +53,11 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Who may open the Filament overview at /panel. Any signed-in user for
-     * now; limited to admins once roles exist.
+     * Who may open the Filament overview at /panel.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        // The overview counts the whole app: every user's chats, tools and SQL actions.
+        return $this->hasRole(Rbac::ADMIN);
     }
 }
