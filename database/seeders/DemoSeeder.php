@@ -4,8 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Closure;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -52,13 +52,26 @@ class DemoSeeder extends Seeder
 
     private function seedProject(string $name, string $driver, string $host, int $port, string $database, string $username, $now): string
     {
-        return $this->ensureRow('projects', [
+        $key = [
             'driver' => $driver,
             'host' => $host,
             'port' => $port,
             'database' => $database,
             'username' => $username,
-        ], [
+        ];
+
+        // A row encrypted under an earlier APP_KEY can never connect; reset only that one.
+        $stored = DB::table('projects')->where($key)->value('password');
+
+        if ($stored !== null) {
+            try {
+                Crypt::decryptString($stored);
+            } catch (DecryptException) {
+                DB::table('projects')->where($key)->update(['password' => Crypt::encryptString('secret')]);
+            }
+        }
+
+        return $this->ensureRow('projects', $key, [
             'name' => $name,
             'password' => Crypt::encryptString('secret'),
             'options' => json_encode(['source' => 'demo-seeder']),
@@ -227,17 +240,24 @@ class DemoSeeder extends Seeder
     {
         $keys = ['connection_pool_used', 'slow_queries_per_min'];
 
+        $meta = json_encode(['source' => 'demo-seeder']);
+        // Window ends now so every re-seed refills the dashboard's last 48 h.
+        $start = now()->startOfMinute()->subMinutes(95 * 30);
+
         foreach ($projectIds as $projectId) {
-            $projectCreatedAt = DB::table('projects')->where('id', $projectId)->value('created_at');
-            $start = Carbon::parse($projectCreatedAt)->subHours(48);
+            // Replace only earlier demo rows; live collector samples stay.
+            DB::table('metric_samples')->where('project_id', $projectId)->where('meta', $meta)->delete();
 
             foreach ($keys as $key) {
                 for ($i = 0; $i < 96; $i++) {
                     $capturedAt = $start->copy()->addMinutes($i * 30);
 
+                    // Repeatable jitter in [-1, 1] so the lines read like live metrics, not a sine wave.
+                    $noise = crc32($key.$i) % 2001 / 1000 - 1;
+
                     $value = match ($key) {
-                        'connection_pool_used' => round(45 + 30 * sin($i / 9) + ($i % 23 === 0 ? 35 : 0), 1),
-                        'slow_queries_per_min' => round(max(0, 4 + 3 * sin($i / 7) + ($i % 17 === 0 ? 6 : 0)), 1),
+                        'connection_pool_used' => round(min(100, max(0, 45 + 30 * sin($i / 9) + 9 * $noise + ($i % 23 === 0 ? 35 : 0))), 1),
+                        'slow_queries_per_min' => round(max(0, 4 + 3 * sin($i / 7) + 1.6 * $noise + ($i % 17 === 0 ? 6 : 0)), 1),
                         default => 0,
                     };
 
@@ -247,7 +267,7 @@ class DemoSeeder extends Seeder
                         'captured_at' => $capturedAt->toDateTimeString(),
                     ], [
                         'value' => $value,
-                        'meta' => json_encode(['source' => 'demo-seeder']),
+                        'meta' => $meta,
                         'created_at' => $capturedAt,
                         'updated_at' => $capturedAt,
                     ]);

@@ -28,13 +28,37 @@
     </div>
 @else
     @php
-        $kpis = collect($this->kpis);
-        $breached = $kpis->filter(fn (array $kpi): bool => $kpi['breached']);
-        $withData = $kpis->filter(fn (array $kpi): bool => $kpi['value'] !== null);
-        $withoutData = $kpis->filter(fn (array $kpi): bool => $kpi['value'] === null);
+        $trends = $this->trends;
+        $breached = $trends->filter(fn (array $trend): bool => $trend['breached']);
+        $rangeLabel = App\Livewire\Dashboard\HealthDashboard::RANGES[$this->minutes];
+
+        // The two metrics every engine reports lead the stat row; others fill in when missing.
+        $heroKeys = collect(['connection_pool_used', 'slow_queries_per_min'])->filter(fn (string $key): bool => $trends->has($key));
+        $heroes = $heroKeys->map(fn (string $key): array => $trends[$key])
+            ->concat($trends->except($heroKeys->all())->values())
+            ->take(2);
+        $heroLook = [
+            ['icon' => 'plug', 'tone' => 'ok'],
+            ['icon' => 'clock', 'tone' => 'warn'],
+        ];
+
+        $score = $this->healthScore;
+        $scoreTone = fn (?float $pct): string => match (true) {
+            $pct === null => '',
+            $pct >= 90 => 'ok',
+            $pct >= 70 => 'warn',
+            default => 'breach',
+        };
+        $circumference = 2 * M_PI * 52;
     @endphp
 
     <div class="od-stack" style="gap:18px">
+        {{-- Everything up to the trends fills exactly one screen, the chart taking the slack,
+             so the next section starts below the fold instead of peeking in. --}}
+        <div class="dash-fold"
+             x-data="{ top: 0 }"
+             x-init="top = $el.getBoundingClientRect().top + window.scrollY"
+             :style="`min-height: calc(100dvh - ${top}px - 20px)`">
         <div class="od-cluster" style="gap:8px">
             <h2 class="card-title" style="margin-right:4px">{{ $this->project->name }}</h2>
             <span class="badge">{{ $this->project->driver->label() }}</span>
@@ -62,58 +86,195 @@
                     </a>
                 @endif
             </div>
-        @elseif ($withData->isNotEmpty())
+        @elseif ($trends->isNotEmpty())
             <div class="status-ok" role="status">
                 <span class="dot"></span>
                 <strong>Semua metrik normal</strong>
-                <span class="muted small">{{ $withData->count() }} metrik dalam batas threshold</span>
+                <span class="muted small">{{ $trends->count() }} metrik dalam batas threshold</span>
             </div>
         @endif
 
-        @if ($lastSampleAt)
-            <p class="muted small" style="margin:-8px 0 0">
-                Sampel terakhir {{ \Illuminate\Support\Carbon::parse($lastSampleAt)->diffForHumans() }}
-            </p>
-        @endif
+        <section class="stat-grid" aria-label="Ringkasan">
+            <div class="card stat">
+                <div class="stat-head">
+                    <span class="stat-icon info"><svg class="od-icon"><use href="#i-db" /></svg></span>
+                    <span class="stat-label">Database terpantau</span>
+                </div>
+                <span class="metric">{{ $projectCount }}</span>
+                <div class="stat-meta">
+                    <span class="badge info">{{ $activeProjectCount }} aktif</span>
+                    <span class="muted small">
+                        @if ($lastSampleAt)
+                            Sampel terakhir {{ \Illuminate\Support\Carbon::parse($lastSampleAt)->diffForHumans() }}
+                        @else
+                            belum ada sampel
+                        @endif
+                    </span>
+                </div>
+            </div>
 
-        <section class="grid-kpi">
-            @forelse ($withData as $kpi)
-                <div class="card kpi {{ $kpi['breached'] ? 'is-breach' : '' }} od-stack" style="gap:12px;padding:16px 18px">
-                    <div class="od-row" style="justify-content:space-between;gap:8px">
-                        <span class="label">{{ $kpi['label'] }}</span>
-                        <span class="badge {{ $kpi['breached'] ? 'breach' : 'ok' }}">
-                            {{ $kpi['breached'] ? 'Lewat batas' : 'Normal' }}
-                        </span>
+            @foreach ($heroes as $i => $hero)
+                @php
+                    $flat = abs($hero['delta']) < 0.05;
+                    $rising = $hero['delta'] > 0;
+                    $deltaTone = $flat ? 'flat' : (($rising === $hero['warns']) ? 'bad' : 'good');
+                @endphp
+
+                <div class="card stat {{ $hero['breached'] ? 'is-breach' : '' }}">
+                    <div class="stat-head">
+                        <span class="stat-icon {{ $heroLook[$i]['tone'] }}"><svg class="od-icon"><use href="#i-{{ $heroLook[$i]['icon'] }}" /></svg></span>
+                        <span class="stat-label">{{ $hero['label'] }}</span>
                     </div>
-
                     <div class="od-row" style="align-items:baseline;gap:6px">
-                        <span class="metric">{{ number_format($kpi['value'], 1) }}</span>
-                        <span class="muted">{{ $kpi['unit'] }}</span>
+                        <span class="metric">{{ number_format($hero['latest'], 1) }}</span>
+                        <span class="muted">{{ $hero['unit'] }}</span>
                     </div>
-
-                    @if ($kpi['secondary'] !== null)
-                        <span class="muted small">
-                            {{ $kpi['secondary']['label'] }}
-                            <strong style="color:var(--adbm-text);font-weight:600">{{ $kpi['secondary']['value'] === null ? 'n/a' : number_format($kpi['secondary']['value'], 1) }}</strong>
+                    <div class="stat-meta">
+                        <span class="badge {{ $hero['breached'] ? 'breach' : 'ok' }}">{{ $hero['breached'] ? 'Lewat batas' : 'Normal' }}</span>
+                        <span class="stat-delta {{ $deltaTone }}">
+                            @if ($flat)
+                                &mdash; Stabil
+                            @else
+                                {{ $rising ? '↑ +' : '↓ ' }}{{ number_format($hero['delta'], 1) }}
+                            @endif
+                            <span class="muted">{{ $rangeLabel }}</span>
                         </span>
-                    @endif
-
-                    <div style="height:44px;color:{{ $kpi['breached'] ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
-                        <x-dashboard.metric-chart :values="$kpi['values']" :limit="$kpi['limit']" />
+                    </div>
+                    <div class="stat-spark" style="color:{{ $hero['breached'] ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
+                        <x-dashboard.metric-chart :values="$hero['values']" />
                     </div>
                 </div>
-            @empty
-                <div class="card" style="grid-column:1/-1">
-                    <x-empty icon="gauge" title="Belum ada metrik">Kolektor mengambil sampel pertama dalam 5 menit.</x-empty>
+            @endforeach
+
+            <div class="card stat {{ $breached->isNotEmpty() ? 'is-breach' : '' }}">
+                <div class="stat-head">
+                    <span class="stat-icon breach"><svg class="od-icon"><use href="#i-alert" /></svg></span>
+                    <span class="stat-label">Alert aktif</span>
                 </div>
-            @endforelse
+                <span class="metric">{{ $breached->count() }}</span>
+                <div class="stat-meta">
+                    <span class="badge {{ $breached->isNotEmpty() ? 'breach' : 'ok' }}">{{ $breached->isNotEmpty() ? 'Perlu tindakan' : 'Aman' }}</span>
+                    <a class="small stat-link" href="{{ route('approvals') }}">{{ $this->pendingActions->count() }} menunggu persetujuan</a>
+                </div>
+            </div>
         </section>
 
-        @if ($withData->isNotEmpty() && $withoutData->isNotEmpty())
-            <p class="muted small" style="margin:-6px 0 0">
-                Belum ada data untuk {{ $withoutData->pluck('label')->implode(', ') }}.
-            </p>
-        @endif
+        <section class="dash-main">
+            <div class="card trends" x-data="{ tab: @js($trends->keys()->first()) }">
+                <div class="trends-head">
+                    <h2 class="card-title">Tren</h2>
+                    <span class="muted small">{{ $rangeLabel }} terakhir</span>
+                </div>
+
+                @if ($trends->isEmpty())
+                    <x-empty icon="gauge" title="Belum ada metrik">Kolektor mengambil sampel pertama dalam 5 menit.</x-empty>
+                @else
+                    @php
+                        $missing = collect(App\Enums\MetricKey::cases())
+                            ->filter(fn (App\Enums\MetricKey $metric): bool => $metric->availableFor($this->project->driver) && ! $trends->has($metric->value))
+                            ->map(fn (App\Enums\MetricKey $metric): string => $metric->displayName());
+                    @endphp
+
+                    <div class="tabs-bar">
+                    <div class="tabs" role="tablist" aria-label="Metrik">
+                        @foreach ($trends as $key => $trend)
+                            <button type="button" role="tab" class="tab"
+                                :aria-selected="tab === @js($key)"
+                                aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                                @click="tab = @js($key)">
+                                {{ $trend['label'] }}
+                                @if ($trend['breached'])
+                                    <span class="dot warn" aria-label="lewat batas"></span>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+
+                    @if ($missing->isNotEmpty())
+                        {{-- Compact so the trends card fits one screen; the full list is in the tooltip. --}}
+                        <span class="trends-missing" tabindex="0" title="Belum ada data untuk {{ $missing->implode(', ') }}.">
+                            <svg class="od-icon"><use href="#i-info" /></svg>
+                            {{ $missing->count() }} metrik belum ada data
+                        </span>
+                    @endif
+                    </div>
+
+                    @foreach ($trends as $key => $trend)
+                        <div role="tabpanel" class="trends-panel" x-show="tab === @js($key)" @unless ($loop->first) x-cloak @endunless>
+                            <div class="trends-summary">
+                                <div class="od-row" style="align-items:baseline;gap:6px">
+                                    <span class="metric sm">{{ number_format($trend['latest'], 1) }}</span>
+                                    <span class="muted small">{{ $trend['unit'] }}</span>
+                                    <span class="badge {{ $trend['breached'] ? 'breach' : 'ok' }}" style="margin-left:6px">{{ $trend['breached'] ? 'Lewat batas' : 'Normal' }}</span>
+                                </div>
+                                <dl class="trends-stats">
+                                    <div><dt>min</dt><dd>{{ number_format($trend['min'], 1) }}</dd></div>
+                                    <div><dt>rata-rata</dt><dd>{{ number_format($trend['mean'], 1) }}</dd></div>
+                                    <div><dt>maks</dt><dd>{{ number_format($trend['max'], 1) }}</dd></div>
+                                    <div><dt>sampel</dt><dd>{{ $trend['samples'] }}</dd></div>
+                                </dl>
+                            </div>
+
+                            <x-dashboard.trend-chart :id="$key" :values="$trend['values']" :times="$trend['times']"
+                                :limit="$trend['limit']" :breach-side="$trend['breach_side']" :minutes="$this->minutes"
+                                :unit="$trend['unit']" style="color:var(--adbm-accent)"
+                                wire:key="trend-{{ $key }}-{{ $this->minutes }}" />
+
+                            <div class="chart-legend">
+                                <span><i class="swatch" style="background:var(--adbm-accent)"></i>{{ $trend['label'] }}</span>
+                                @if ($trend['limit'] !== null)
+                                    <span><i class="swatch dashed"></i>Threshold</span>
+                                    @if ($trend['breach_side'] !== null)
+                                        <span><i class="swatch area"></i>{{ $trend['breach_side'] === 'above' ? 'Di atas batas' : 'Di bawah batas' }}</span>
+                                    @endif
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+
+                @endif
+            </div>
+
+            <div class="card health">
+                <h2 class="card-title">Kesehatan sistem</h2>
+
+                <div class="donut {{ $scoreTone($score) }}">
+                    <svg viewBox="0 0 120 120" role="img" aria-label="Skor kesehatan {{ $score === null ? 'belum tersedia' : $score.'%' }}">
+                        <circle cx="60" cy="60" r="52" class="donut-track" />
+                        @if ($score !== null)
+                            <circle cx="60" cy="60" r="52" class="donut-value"
+                                stroke-dasharray="{{ round($circumference * $score / 100, 2) }} {{ round($circumference, 2) }}" />
+                        @endif
+                    </svg>
+                    <div class="donut-label">
+                        <span class="metric">{{ $score === null ? '—' : $score.'%' }}</span>
+                        <span class="muted small">dalam batas</span>
+                    </div>
+                </div>
+
+                @php
+                    $scored = $trends->filter(fn (array $trend): bool => $trend['within_pct'] !== null);
+                @endphp
+
+                @if ($scored->isEmpty())
+                    <p class="muted small" style="margin:0;text-align:center">
+                        Skor dihitung dari threshold aktif.
+                        <a href="{{ route('thresholds') }}" style="color:var(--adbm-accent)">Atur threshold</a>
+                    </p>
+                @else
+                    <ul class="health-list">
+                        @foreach ($scored as $trend)
+                            <li>
+                                <span>{{ $trend['label'] }}</span>
+                                <strong class="tone-{{ $scoreTone($trend['within_pct']) }}">{{ (int) $trend['within_pct'] }}%</strong>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="muted small" style="margin:0">Persentase waktu {{ $rangeLabel }} terakhir yang berada dalam threshold aktif.</p>
+                @endif
+            </div>
+        </section>
+        </div>
 
         @if ($this->signals !== [])
             <section class="card od-stack" style="gap:12px">
@@ -144,39 +305,6 @@
                         @endforeach
                     </tbody>
                 </table>
-            </section>
-        @endif
-
-        @if ($this->series->isNotEmpty())
-            <section class="od-stack" style="gap:12px">
-                <h2 class="card-title">Tren metrik</h2>
-
-                <div class="grid-2">
-                    @foreach ($this->series as $key => $entry)
-                        @php
-                            $metricKey = App\Enums\MetricKey::tryFrom((string) $key);
-                            $limit = $this->thresholds->where('enabled', true)->where('key', $key)->min('value');
-                            $isBreached = $this->thresholds->where('enabled', true)->where('key', $key)
-                                ->contains(fn (App\Models\Threshold $threshold): bool => $threshold->isBreachedBy((float) $entry['latest']));
-                        @endphp
-
-                        <div class="card od-stack" style="gap:10px">
-                            <div class="od-row" style="justify-content:space-between;gap:8px">
-                                <span class="label">{{ $metricKey?->displayName() ?? $key }}</span>
-                                <span class="badge {{ $isBreached ? 'breach' : 'ok' }}">{{ $isBreached ? 'Lewat batas' : 'Normal' }}</span>
-                            </div>
-
-                            <div class="od-row" style="align-items:baseline;gap:8px">
-                                <span class="metric sm">{{ number_format($entry['latest'], 1) }}</span>
-                                <span class="muted small">min {{ number_format($entry['min'], 1) }}, maks {{ number_format($entry['max'], 1) }}, dari {{ $entry['samples'] }} sampel</span>
-                            </div>
-
-                            <div style="height:120px;color:{{ $isBreached ? 'var(--adbm-danger)' : 'var(--adbm-accent)' }}">
-                                <x-dashboard.metric-chart :values="$entry['values']" :limit="$limit" />
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
             </section>
         @endif
 

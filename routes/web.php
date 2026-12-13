@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ChatHistoryController;
+use App\Http\Controllers\ToolLogController;
 use App\Livewire\Approvals\ApprovalQueue;
 use App\Livewire\Chat\ChatWindow;
 use App\Livewire\Dashboard\HealthDashboard;
@@ -37,6 +38,8 @@ Route::middleware('auth')->group(function () {
 
         return redirect()->route(in_array($target, $allowed, true) ? $target : 'dashboard');
     })->name('switch-project');
+
+    Route::get('/tools/logs', [ToolLogController::class, 'index'])->name('tools.logs');
 });
 
 require __DIR__.'/auth.php';

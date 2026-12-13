@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Projects;
 
 use App\Enums\DbDriver;
+use App\Jobs\CollectMetrics;
 use App\Livewire\Forms\ConnectionPreflight;
 use App\Livewire\Forms\ConnectionSshFields;
 use App\Livewire\Forms\ConnectionSslFields;
@@ -151,6 +152,9 @@ class CreateProjectModal extends Component
         ]);
 
         session(['active_project_id' => $project->id]);
+
+        // First sample now instead of waiting for the next 5-minute tick.
+        CollectMetrics::dispatch($project->id);
 
         $this->dispatch('project-created', projectId: $project->id);
         $this->dispatch('modal-close', name: 'create-project-modal');

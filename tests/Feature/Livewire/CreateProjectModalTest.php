@@ -6,12 +6,14 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\DbDriver;
 use App\Enums\PrivilegeLevel;
+use App\Jobs\CollectMetrics;
 use App\Livewire\Projects\CreateProjectModal;
 use App\Models\Project;
 use App\Services\Database\PermissionChecker;
 use App\Services\Database\PermissionCheckResult;
 use App\Services\Database\Ssh\SshTunnelConfig;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Mockery;
 use Tests\Support\TestCertificate;
@@ -20,6 +22,14 @@ use Tests\TestCase;
 class CreateProjectModalTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Saving dispatches CollectMetrics; keep tests from dialing fake hosts.
+        Queue::fake();
+    }
 
     public function test_renders_successfully(): void
     {
@@ -91,6 +101,7 @@ class CreateProjectModalTest extends TestCase
         $this->assertSame(DbDriver::MySql, $project->driver);
         $this->assertSame('strongpass', $project->password);
         $this->assertSame($project->id, session('active_project_id'));
+        Queue::assertPushed(CollectMetrics::class, fn (CollectMetrics $job) => $job->projectId === $project->id);
     }
 
     public function test_rejects_duplicate_project_tuples(): void

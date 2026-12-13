@@ -34,7 +34,7 @@ $MinPhp = [version]'8.4.1'
 # The locked nette/schema and nette/utils allow PHP up to 8.5, so 8.6 and newer are refused.
 $MaxPhpExclusive = [version]'8.6.0'
 $MinNode = 22
-$PhpExtensions = @('pdo_sqlite', 'sqlite3', 'mbstring', 'openssl', 'curl', 'zip', 'fileinfo', 'tokenizer', 'dom', 'xml')
+$PhpExtensions = @('pdo_sqlite', 'sqlite3', 'mbstring', 'openssl', 'curl', 'zip', 'fileinfo', 'tokenizer', 'dom', 'xml', 'intl')
 # Only needed to monitor a database of that kind, so a missing one is a warning, not a failure.
 $DriverExtensions = [ordered]@{ pdo_mysql = 'MySQL'; pdo_pgsql = 'PostgreSQL' }
 

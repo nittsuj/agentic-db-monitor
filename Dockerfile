@@ -3,7 +3,8 @@
 FROM composer:2 AS dependencies
 WORKDIR /app
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+# Only vendor/ for the asset build is needed here; the app image below has intl.
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --ignore-platform-req=ext-intl
 
 FROM node:22-alpine AS assets
 WORKDIR /app
@@ -19,8 +20,8 @@ RUN npm run build
 
 FROM php:8.4-cli AS app
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev openssh-client \
-    && docker-php-ext-install pdo_mysql pdo_pgsql \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev libicu-dev openssh-client \
+    && docker-php-ext-install pdo_mysql pdo_pgsql intl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
