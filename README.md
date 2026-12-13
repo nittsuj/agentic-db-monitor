@@ -845,6 +845,8 @@ Access control uses [`spatie/laravel-permission`](https://spatie.be/docs/laravel
 | `reset-demo-data` | ✅ | ❌ | `Sidebar::resetDemoData()` |
 | `manage-users` | ✅ | ❌ | Route `/admin/users` and `UserRoles::setRole()` |
 
+The Filament overview at `/panel` checks the `admin` role itself, in `User::canAccessPanel()`, like the `/admin/users` route does.
+
 `staf` keeps access to the dashboard, diagnostic chat (including asking the assistant to propose SQL), chat history, scans, switching the active project, and read-only views of the approvals queue and threshold rules.
 
 ### Role assignment
@@ -948,7 +950,7 @@ Do not commit the `--json` files.
 | Menunggu persetujuan | SQL proposals still pending |
 | Pemindaian | schema scans, and how many failed |
 
-Below them, a bar chart shows the five most used tools (one `group by` query), and a table lists the latest SQL actions from the action log, searchable by project and command. The panel is open to every signed-in user for now and becomes admin-only once RBAC is merged.
+Below them, a bar chart shows the five most used tools (one `group by` query), and a table lists the latest SQL actions from the action log, searchable by project and command. Only admins can open the panel; staf get a 403, and only admins see the **Ringkasan** link in the sidebar.
 
 ![Ringkasan admin overview](screenshots/admin-overview.png)
 
