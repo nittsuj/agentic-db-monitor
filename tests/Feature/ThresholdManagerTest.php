@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Livewire\Projects\ThresholdManager;
 use App\Models\Project;
 use App\Models\Threshold;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -15,6 +16,13 @@ use Tests\TestCase;
 class ThresholdManagerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->admin()->create());
+    }
 
     public function test_lists_only_active_project_thresholds(): void
     {

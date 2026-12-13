@@ -48,6 +48,8 @@ class UiFeedbackTest extends TestCase
 
     public function test_saving_and_deleting_a_threshold_confirm_it_with_a_toast(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
+
         $project = Project::factory()->create();
         session(['active_project_id' => $project->id]);
 
