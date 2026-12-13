@@ -6,17 +6,12 @@ name: Desktop dependencies
 # installs what is missing, prepares the project, then checks again: the last
 # check must pass.
 
+# Manual only (Actions > Desktop dependencies > Run workflow): the scripts are
+# optional helpers for setting up from source, and the hosted runners change
+# under them (a new Homebrew PHP, a different preinstalled PHP), which should
+# not turn unrelated pull requests red. Run it after changing scripts/desktop.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'scripts/desktop/**'
-      - '.github/workflows/desktop-deps.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/desktop/**'
-      - '.github/workflows/desktop-deps.yml'
 
 permissions:
   contents: read
