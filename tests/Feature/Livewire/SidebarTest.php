@@ -115,4 +115,22 @@ class SidebarTest extends TestCase
         $this->assertGuest();
         $this->get(route('dashboard'))->assertRedirect(route('login'));
     }
+
+    public function test_admins_see_the_overview_link(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        Livewire::test(Sidebar::class)
+            ->assertSee('Ringkasan')
+            ->assertSeeHtml('href="'.url('/panel').'"');
+    }
+
+    public function test_staf_dont_see_the_overview_link(): void
+    {
+        $this->actingAs(User::factory()->staf()->create());
+
+        Livewire::test(Sidebar::class)
+            ->assertDontSee('Ringkasan')
+            ->assertDontSeeHtml('href="'.url('/panel').'"');
+    }
 }
