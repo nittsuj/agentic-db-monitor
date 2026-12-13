@@ -149,7 +149,11 @@ function Enable-PhpExtensions($names) {
 # No param block on purpose: a plain function hands every token, "--force" too,
 # to the program in $args instead of treating it as one of its own parameters.
 function Invoke-Native {
-    $command, $rest = $args
+    $command = $args[0]
+    # Always an array: with a single argument, "$command, $rest = $args" makes
+    # $rest a string, and splatting a string passes it one character at a time
+    # ("npm ci" became "npm c i").
+    $rest = @($args | Select-Object -Skip 1)
     & $command @rest
     if ($LASTEXITCODE -ne 0) { throw "$command $($rest -join ' ') failed with exit code $LASTEXITCODE." }
 }
