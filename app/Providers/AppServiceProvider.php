@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Console\Commands\NativeOptimizeCommand;
 use App\Models\MetricAnalyzer;
 use App\Models\MutationPlanner;
 use App\Models\QueryDiagnostician;
@@ -9,6 +10,7 @@ use App\Services\Ai\AgentRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Foundation\Console\OptimizeCommand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request (or queued job), so agents are read once, not per tool call.
         $this->app->scoped(AgentRegistry::class);
+
+        // The framework registers its own optimize command; extending the
+        // binding keeps ours in place whichever provider registers last.
+        $this->app->extend(OptimizeCommand::class, fn (): NativeOptimizeCommand => new NativeOptimizeCommand);
     }
 
     /**
