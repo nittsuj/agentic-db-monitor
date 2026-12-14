@@ -14,7 +14,7 @@
             @endif
 
             @if ($errorMessage)
-                <div class="alert">
+                <div class="alert" wire:loading.remove wire:target="save,testConnection">
                     <svg class="od-icon" style="color: var(--adbm-danger)"><use href="#i-alert" /></svg>
                     <span>{{ $errorMessage }}</span>
                 </div>
@@ -24,11 +24,17 @@
                 @forelse ($projects as $project)
                     <li>
                         @can('manage-projects')
-                            <button type="button" class="btn ghost od-fill" style="justify-content:flex-start"
+                            <button type="button" class="btn od-fill project-row" style="justify-content:flex-start"
+                                @if ($projectId === $project->id) aria-current="true" @endif
+                                title="Ubah {{ $project->name }}"
                                 wire:click="edit('{{ $project->id }}')">
                                 <svg class="od-icon"><use href="#i-db" /></svg>
                                 <span class="od-truncate">{{ $project->name }}</span>
                                 <span class="badge">{{ $project->driver->value }}</span>
+                                <span class="project-row-action muted small">
+                                    <svg class="od-icon"><use href="#i-edit" /></svg>
+                                    Ubah
+                                </span>
                             </button>
                         @else
                             <div class="od-row od-fill" style="gap:8px;padding:6px 10px">
@@ -93,7 +99,9 @@
 
                         @include('livewire.projects.partials.ssh-fields', ['prefix' => 'pm'])
 
-                        @include('livewire.projects.partials.preflight-results')
+                        <div wire:loading.remove wire:target="save,testConnection">
+                            @include('livewire.projects.partials.preflight-results')
+                        </div>
 
                         <div class="od-row" style="gap:8px;justify-content:flex-end;border-top:1px solid var(--adbm-border);padding-top:14px">
                             <button type="button" class="btn ghost" wire:click="cancel">Batal</button>

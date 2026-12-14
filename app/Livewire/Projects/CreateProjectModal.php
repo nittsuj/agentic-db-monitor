@@ -137,7 +137,7 @@ class CreateProjectModal extends Component
         $existing = Project::findDuplicate($dbDriver, $this->host, $this->port, $this->database, $this->username, $options);
 
         if ($existing !== null) {
-            $this->errorMessage = 'A database profile with these exact connection details already exists.';
+            $this->errorMessage = 'Profil database dengan detail koneksi yang sama persis sudah ada.';
 
             return;
         }
@@ -170,6 +170,16 @@ class CreateProjectModal extends Component
         $this->errorMessage = null;
         $this->reviewing = false;
         $this->clearPreflight();
+    }
+
+    /**
+     * Closing the modal discards the draft, so the next open starts clean
+     * instead of showing the last attempt's fields and error.
+     */
+    public function resetForm(): void
+    {
+        $this->reset();
+        $this->resetValidation();
     }
 
     public function render(): View

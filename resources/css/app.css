@@ -456,6 +456,26 @@
         color: var(--adbm-text);
     }
 
+    /* Kelola project: each row opens its edit form, so it reads as a button. */
+    .btn.project-row {
+        gap: 8px;
+        border-color: var(--adbm-border);
+        background-color: transparent;
+    }
+
+    .btn.project-row:hover,
+    .btn.project-row[aria-current='true'] {
+        border-color: var(--adbm-accent);
+        background-color: var(--adbm-accent-soft);
+    }
+
+    .project-row-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+    }
+
     .btn.primary {
         border-color: transparent;
         background-color: var(--adbm-accent-fill);
