@@ -118,7 +118,36 @@ class PermissionCheckerClassificationTest extends TestCase
 
         // A typed password keeps the driver's own message.
         $typed = $checker->check(DbDriver::PgSql, 'db', 5432, 'app', 'adbm_ro', 'x');
-        $this->assertStringStartsWith('Connection failed: ', (string) $typed->errorMessage);
+        $this->assertStringStartsWith('Koneksi gagal: ', (string) $typed->errorMessage);
+        $this->assertStringContainsString('no password supplied', (string) $typed->errorMessage);
+    }
+
+    public function test_common_connection_errors_get_plain_messages(): void
+    {
+        $explain = fn (string $raw): string => PermissionChecker::explainConnectionError($raw, '127.0.0.1', 5433, 'MyDB', 'postgres');
+
+        $this->assertSame("Username atau password salah untuk user 'postgres'. Periksa lagi kredensialnya lalu coba lagi.",
+            $explain('SQLSTATE[08006] [7] connection to server at "127.0.0.1", port 5433 failed: FATAL:  password authentication failed for user "postgres"'));
+        $this->assertStringStartsWith('Username atau password salah',
+            $explain("SQLSTATE[HY000] [1045] Access denied for user 'root'@'localhost' (using password: YES)"));
+
+        $this->assertStringStartsWith("Database 'MyDB' tidak ditemukan",
+            $explain('SQLSTATE[08006] [7] connection to server at "127.0.0.1", port 5433 failed: FATAL:  database "MyDB" does not exist'));
+        $this->assertStringStartsWith("Database 'MyDB' tidak ditemukan",
+            $explain("SQLSTATE[HY000] [1049] Unknown database 'MyDB'"));
+
+        $this->assertSame('Server 127.0.0.1:5433 menolak koneksi. Pastikan database sedang berjalan dan port-nya benar.',
+            $explain('SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it'));
+        $this->assertStringContainsString('menolak koneksi', $explain('SQLSTATE[08006] [7] connection to server failed: Connection refused'));
+
+        $this->assertStringContainsString('tidak merespons', $explain(
+            'SQLSTATE[HY000] [2002] A connection attempt failed because the connected party did not properly respond after a period of time'));
+        $this->assertStringContainsString('tidak merespons', $explain('SQLSTATE[08006] [7] timeout expired'));
+
+        $this->assertSame("Host '127.0.0.1' tidak dikenal. Periksa alamat host-nya.",
+            $explain('SQLSTATE[08006] [7] could not translate host name "nope" to address'));
+
+        $this->assertSame('Koneksi gagal: something odd', $explain('something odd'));
     }
 
     public function test_review_is_needed_for_warnings_or_admin_only(): void

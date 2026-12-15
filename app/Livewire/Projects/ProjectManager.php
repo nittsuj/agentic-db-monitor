@@ -111,7 +111,7 @@ class ProjectManager extends Component
         $duplicate = Project::findDuplicate($dbDriver, $this->host, $this->port, $this->database, $this->username, $options, ignoreId: $project->id);
 
         if ($duplicate !== null) {
-            $this->errorMessage = 'A database profile with these exact connection details already exists.';
+            $this->errorMessage = 'Profil database dengan detail koneksi yang sama persis sudah ada.';
 
             return;
         }

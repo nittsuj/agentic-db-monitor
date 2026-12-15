@@ -68,6 +68,7 @@ class UiFeedbackTest extends TestCase
         $project = Project::factory()->create();
         session(['active_project_id' => $project->id]);
 
+        Threshold::factory()->for($project)->create();
         MetricSample::factory()->for($project)->create([
             'key' => 'connection_pool_used',
             'value' => 20.0,
@@ -77,9 +78,29 @@ class UiFeedbackTest extends TestCase
         Livewire::withoutLazyLoading()
             ->test(HealthDashboard::class)
             ->assertSee('Semua metrik normal')
+            ->assertSee('1 metrik dalam batas threshold')
             ->assertSee('Sampel terakhir')
             ->assertSee('Belum ada data untuk')
             ->assertDontSee('melewati threshold');
+    }
+
+    public function test_dashboard_without_thresholds_does_not_claim_metrics_are_within_them(): void
+    {
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+
+        MetricSample::factory()->for($project)->create([
+            'key' => 'connection_pool_used',
+            'value' => 20.0,
+            'captured_at' => now()->subMinute(),
+        ]);
+
+        Livewire::withoutLazyLoading()
+            ->test(HealthDashboard::class)
+            ->assertDontSee('Semua metrik normal')
+            ->assertDontSee('dalam batas threshold')
+            ->assertSee('Belum ada threshold aktif untuk 1 metrik.')
+            ->assertSee('belum ada threshold');
     }
 
     public function test_dashboard_without_samples_does_not_claim_all_is_normal(): void

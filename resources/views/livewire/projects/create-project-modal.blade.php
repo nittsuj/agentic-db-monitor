@@ -1,5 +1,5 @@
 <div>
-    <flux:modal name="create-project-modal" class="md:w-[34rem]">
+    <flux:modal name="create-project-modal" class="md:w-[34rem]" wire:close="resetForm">
         <div class="od-stack" style="gap:16px">
             <div class="od-stack" style="gap:4px">
                 <h2 class="card-title">Add Database Profile</h2>
@@ -7,7 +7,7 @@
             </div>
 
             @if ($errorMessage)
-                <div class="alert">
+                <div class="alert" wire:loading.remove wire:target="save">
                     <svg class="od-icon" style="color:var(--adbm-danger)"><use href="#i-alert" /></svg>
                     <div>
                         <strong>Pemeriksaan koneksi gagal</strong>
@@ -16,7 +16,9 @@
                 </div>
             @endif
 
-            @include('livewire.projects.partials.preflight-results')
+            <div wire:loading.remove wire:target="save">
+                @include('livewire.projects.partials.preflight-results')
+            </div>
 
             <form wire:submit="save" class="od-stack" style="gap:12px">
                 <div class="od-stack" style="gap:6px">

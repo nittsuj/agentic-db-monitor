@@ -371,7 +371,7 @@ class ProjectManagerTest extends TestCase
             ->set('username', $project->username)
             ->set('driver', $project->driver->value)
             ->call('save')
-            ->assertSet('errorMessage', 'A database profile with these exact connection details already exists.');
+            ->assertSet('errorMessage', 'Profil database dengan detail koneksi yang sama persis sudah ada.');
 
         $this->assertNotSame($project->database, $other->refresh()->database);
         $this->assertNotSame($project->username, $other->username);

@@ -78,13 +78,32 @@ class PermissionChecker
             }
 
             return PermissionCheckResult::failure(
-                errorMessage: 'Connection failed: '.$e->getMessage(),
+                errorMessage: self::explainConnectionError($e->getMessage(), $host, $port, $database, $username),
             );
         } finally {
             if ($tempConnectionName !== null) {
                 $this->connectionManager->purge($tempConnectionName);
             }
         }
+    }
+
+    /**
+     * Turn a driver error into a plain Indonesian sentence for the common
+     * failures; anything unrecognised keeps the driver's own text.
+     */
+    public static function explainConnectionError(string $raw, string $host, int $port, string $database, string $username): string
+    {
+        $text = strtolower($raw);
+        $has = fn (string ...$needles): bool => array_any($needles, fn (string $needle): bool => str_contains($text, $needle));
+
+        return match (true) {
+            $has('password authentication failed', 'access denied for user') => "Username atau password salah untuk user '{$username}'. Periksa lagi kredensialnya lalu coba lagi.",
+            $has('does not exist', 'unknown database') && $has('database') => "Database '{$database}' tidak ditemukan di server. Periksa ejaannya, termasuk huruf besar/kecil.",
+            $has('could not translate host name', 'getaddrinfo', 'no such host is known', 'name or service not known', 'php_network_getaddresses') => "Host '{$host}' tidak dikenal. Periksa alamat host-nya.",
+            $has('actively refused', 'connection refused') => "Server {$host}:{$port} menolak koneksi. Pastikan database sedang berjalan dan port-nya benar.",
+            $has('timed out', 'timeout expired', 'did not properly respond', 'failed to respond') => "Server {$host}:{$port} tidak merespons. Periksa host, port, firewall, atau VPN.",
+            default => 'Koneksi gagal: '.$raw,
+        };
     }
 
     /**

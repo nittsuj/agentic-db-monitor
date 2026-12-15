@@ -104,6 +104,34 @@ return [
         'scripts',
         // The PHP binaries the desktop build bundles (see desktop-build.yml).
         'php-bundle',
+        // Research data and its CSV conversion: only the dbpa:* commands read
+        // them, never the desktop app. DBPA_dataset alone is ~580 MB.
+        'DBPA_dataset',
+        'database/dbpa',
+        // Local dev output and agent/tooling files. public/hot is left by
+        // `npm run dev`; shipped, it points @vite at a dev server that does
+        // not exist and the app renders without CSS or JS.
+        'public/hot',
+        'storage/debugbar/*',
+        '_to_delete',
+        '_assets',
+        'Dashboard-Utama-DB-Monitor',
+        '.agents',
+        '.archify',
+        '.claude',
+        '.serena',
+        '.mcp.json',
+        'opencode.json',
+        'boost.json',
+        '.phpunit.result.cache',
+        'AGENTS.md',
+        'CLAUDE.md',
+        'LIVEWIRE_CHAT.md',
+        'PRD*.md',
+        'Dockerfile',
+        'compose.yaml',
+        'docker-entrypoint.sh',
+        'openapi.yml',
     ],
 
     /**

@@ -58,8 +58,32 @@ class NativeAppServiceProvider implements ProvidesPhpIni
      */
     public function phpIni(): array
     {
-        return [
+        // Every launch starts several PHP processes (setup commands, the web
+        // server, the queue worker) and the scheduler starts another one each
+        // minute; each would otherwise compile Laravel, Filament and Livewire
+        // from source. OPcache keeps the bytecode in memory for the server and,
+        // through the file cache, shares it between the short-lived processes.
+        // If the PHP build has no OPcache these settings are simply ignored.
+        $opcacheDir = storage_path('framework/opcache');
+
+        if (! is_dir($opcacheDir)) {
+            @mkdir($opcacheDir, 0755, true);
+        }
+
+        $settings = [
             'memory_limit' => '512M',
+            'opcache.enable' => '1',
+            'opcache.enable_cli' => '1',
+            'opcache.memory_consumption' => '128',
+            'opcache.interned_strings_buffer' => '16',
+            'opcache.max_accelerated_files' => '20000',
         ];
+
+        // A missing directory would make OPcache warn on every process.
+        if (is_dir($opcacheDir) && is_writable($opcacheDir)) {
+            $settings['opcache.file_cache'] = $opcacheDir;
+        }
+
+        return $settings;
     }
 }

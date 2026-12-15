@@ -54,6 +54,25 @@ class CreateProjectModalTest extends TestCase
             ->assertSet('username', 'root');
     }
 
+    public function test_closing_the_modal_discards_the_draft_and_its_error(): void
+    {
+        Livewire::test(CreateProjectModal::class)
+            ->set('name', 'Tes Port Salah')
+            ->set('driver', 'pgsql')
+            ->set('database', 'postgres')
+            ->set('errorMessage', 'Server 127.0.0.1:5432 menolak koneksi.')
+            ->set('reviewing', true)
+            ->call('resetForm')
+            ->assertSet('name', '')
+            ->assertSet('driver', 'mysql')
+            ->assertSet('port', 3306)
+            ->assertSet('username', 'root')
+            ->assertSet('database', '')
+            ->assertSet('errorMessage', null)
+            ->assertSet('reviewing', false)
+            ->assertSet('passedChecks', []);
+    }
+
     public function test_displays_error_when_permission_check_fails(): void
     {
         $mockChecker = Mockery::mock(PermissionChecker::class);
@@ -132,7 +151,7 @@ class CreateProjectModalTest extends TestCase
             ->set('database', 'warehouse')
             ->set('username', 'svc_monitor')
             ->call('save')
-            ->assertSee('A database profile with these exact connection details already exists.');
+            ->assertSee('Profil database dengan detail koneksi yang sama persis sudah ada.');
     }
 
     public function test_passes_ssl_options_to_the_checker_and_stores_them(): void
@@ -354,7 +373,7 @@ class CreateProjectModalTest extends TestCase
             ->set('sshAuth', 'password')
             ->set('sshPassword', 'pw')
             ->call('save')
-            ->assertSet('errorMessage', 'A database profile with these exact connection details already exists.');
+            ->assertSet('errorMessage', 'Profil database dengan detail koneksi yang sama persis sudah ada.');
 
         $this->assertSame(1, Project::count());
     }

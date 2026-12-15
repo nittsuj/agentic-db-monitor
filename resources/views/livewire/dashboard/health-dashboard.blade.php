@@ -91,11 +91,25 @@
                     @endif
                 </div>
             @elseif ($trends->isNotEmpty())
-                <div class="status-ok" role="status">
-                    <span class="dot"></span>
-                    <strong>Semua metrik normal</strong>
-                    <span class="muted small">{{ $trends->count() }} metrik dalam batas threshold</span>
-                </div>
+                @php
+                    $guarded = $trends->filter(fn (array $trend): bool => $trend['within_pct'] !== null)->count();
+                @endphp
+                @if ($guarded > 0)
+                    <div class="status-ok" role="status">
+                        <span class="dot"></span>
+                        <strong>Semua metrik normal</strong>
+                        <span class="muted small">{{ $guarded }} metrik dalam batas threshold</span>
+                    </div>
+                @else
+                    <div class="status-ok" role="status">
+                        <span class="dot"></span>
+                        <strong>Metrik terkumpul</strong>
+                        <span class="muted small">
+                            Belum ada threshold aktif untuk {{ $trends->count() }} metrik.
+                            <a href="{{ route('thresholds') }}" style="color:var(--adbm-accent)">Atur threshold</a>
+                        </span>
+                    </div>
+                @endif
             @endif
 
             <section class="stat-grid" aria-label="Ringkasan">
@@ -252,7 +266,7 @@
                         </svg>
                         <div class="donut-label">
                             <span class="metric">{{ $score === null ? '—' : $score.'%' }}</span>
-                            <span class="muted small">dalam batas</span>
+                            <span class="muted small">{{ $score === null ? 'belum ada threshold' : 'dalam batas' }}</span>
                         </div>
                     </div>
 
